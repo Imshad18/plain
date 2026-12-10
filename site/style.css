@@ -45,3 +45,5 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--m
   .hero h1 { font-size: 40px; }
   header.top nav { gap: 12px; font-size: 14px; }
 }
+.hero > *, .grid > *, .two > *, .shots > *, .dl > * { min-width: 0; }
+.card pre.code { white-space: pre-wrap; word-break: break-word; }

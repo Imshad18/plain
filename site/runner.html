@@ -19,6 +19,7 @@
   window.plainOutput = line => parent.postMessage({ plain: line }, "*");
   window.addEventListener("error", e => parent.postMessage({ plainError: String(e.message) }, "*"));
 </script>
+<script>var register_plugin;</script>
 <script src="mq_js_bundle.js"></script>
 <script src="plain-web.js"></script>
 <script>load("plain.wasm"); document.getElementById("glcanvas").focus();</script>
