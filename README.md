@@ -32,7 +32,8 @@ Each screenshot comes from one of the programs in [`examples/`](examples).
 - **Games built in.** Windows, sprites, images, keyboard and mouse, collisions, sound, screen shake and a game loop, with no setup.
 - **Physics and 3D.** `make hero fall`, `make ground solid`, `make a cube ... at 0, 1, 0`, `make camera follow car`.
 - **Web and data.** `fetch` any web API, build a server with `when someone visits "/products"`, and keep data with a built-in database.
-- **Share what you make.** `plain build game.plain` makes one program that runs on computers without Plain. Packages come straight from GitHub with `use "owner/package"`.
+- **Share what you make.** `plain build game.plain` makes one program that runs on computers without Plain, and `--for web` turns a game into a web page. Packages come straight from GitHub with `use "owner/package"`.
+- **Try it online.** The [Plain website](https://imshad18.github.io/plain/) has a playground that runs Plain in your browser.
 - **Editor support.** A VS Code extension and a language server for any editor.
 - **Friendly errors.** Plain shows the line, explains what went wrong and suggests a fix.
 
@@ -177,7 +178,8 @@ plain game.plain              same thing
 plain                         open the interactive prompt
 plain new hello               create a starter program
 plain build game.plain        make a program that runs without Plain
-                              (add --for windows, mac or linux)
+                              (add --for windows, mac, linux or web)
+plain serve folder            share a folder as a local website
 plain install owner/package   get a package from GitHub
 plain check game.plain        find problems without running
 plain lsp                     language server for code editors
@@ -205,15 +207,15 @@ plain help                    show help
 
 ## Roadmap
 
-Plain 0.2 has the core language, apps, 2D and 3D games, physics, web requests, web servers, a database, packages, standalone builds and editor support.
+Done: the core language, apps, 2D and 3D games, physics, web requests, web servers, a database, packages, standalone builds, editor support, games in the browser, an online playground and an Android player.
 
 Next:
 
-- [ ] Phone builds (Android first, then iOS)
-- [ ] Running in the browser
+- [ ] Apps with screens in the browser and on phones
+- [ ] A one-command Android build (`plain build --for android`) and iOS
 - [ ] A bytecode engine for more speed. Version 0.2 already runs loops about twice as fast as 0.1.
 - [ ] Textures and lighting options for 3D
-- [ ] A package directory website
+- [ ] A package directory on the website
 
 ## License
 

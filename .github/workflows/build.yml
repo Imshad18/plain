@@ -99,6 +99,7 @@ jobs:
           cp plain-windows/plain.exe plain-windows-x64.exe
       - uses: softprops/action-gh-release@v2
         with:
+          fail_on_unmatched_files: false
           files: |
             plain-linux-x64.tar.gz
             plain-macos.tar.gz
@@ -108,3 +109,4 @@ jobs:
             plain-windows-x64.exe
             plain-vscode.vsix
             plain-web/plain-web.wasm
+            plain-android/plain-android-demo.apk

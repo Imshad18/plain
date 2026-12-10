@@ -2,7 +2,7 @@
   "name": "plain-language",
   "displayName": "Plain",
   "description": "Support for the Plain programming language: colors, problems as you type, completion, hover help and a run button.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "imshad18",
   "author": "Mohammad Shadab",
   "license": "MIT",

@@ -2,7 +2,7 @@
 # Build: cargo quad-apk build --release   (see .github/workflows/build.yml)
 [package]
 name = "plain-player"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 authors = ["Mohammad Shadab"]
 license = "MIT"

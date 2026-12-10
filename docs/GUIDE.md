@@ -751,6 +751,12 @@ plain build game.plain --name "Space Dodge"
 
 The result goes in a `dist` folder. Building for another kind of computer downloads that computer's Plain runtime from the latest Plain release.
 
+**For the web.** `plain build game.plain --for web` makes a folder (`dist/game-web`) with your game inside a web page. Try it with `plain serve dist/game-web`, then open `http://localhost:8000`. To share it, upload the whole folder to any web host, such as GitHub Pages, itch.io or Netlify. Games and text programs run in the browser. Apps with screens, web servers, databases and web requests need the desktop version for now.
+
+**For Android.** The Plain player for Android is built by GitHub (see the `android` job in `.github/workflows/build.yml`). It runs the program in `android_assets/program.pack`. To make one for your game, pack it with `python3 tools/pack.py game.plain android_assets/program.pack` and run the same build. Taps count as mouse clicks, so use `when mouse is clicked` and `mouse x` for touch controls.
+
+**Online.** The Plain website has a playground where anyone can write and run Plain in the browser and share a link to their program.
+
 ## 21. Editor support
 
 - `plain check game.plain` finds problems without running the program.
