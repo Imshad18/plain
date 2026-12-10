@@ -1,0 +1,60 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact: plain-linux
+            binary: target/release/plain
+          - os: windows-latest
+            artifact: plain-windows
+            binary: target/release/plain.exe
+          - os: macos-latest
+            artifact: plain-macos
+            binary: target/release/plain
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - name: Build
+        run: cargo build --release
+      - name: Test
+        if: runner.os != 'Windows'
+        run: ./tests/run_tests.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.binary }}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+      - name: Package
+        run: |
+          chmod +x plain-linux/plain plain-macos/plain
+          tar -czf plain-linux-x64.tar.gz -C plain-linux plain
+          tar -czf plain-macos.tar.gz -C plain-macos plain
+          (cd plain-windows && zip ../plain-windows-x64.zip plain.exe)
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            plain-linux-x64.tar.gz
+            plain-macos.tar.gz
+            plain-windows-x64.zip

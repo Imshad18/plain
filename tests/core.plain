@@ -1,0 +1,98 @@
+# core language test
+set name to "Shadab"
+set count to 0
+say "Hello, {name}!"
+
+if count is greater than 10 then
+  say "big"
+otherwise
+  say "small"
+end
+
+repeat 5 times
+  add 1 to count
+end
+say "count is {count}"
+
+for each number from 1 to 10
+  if number is even then say number
+end
+
+make a list called fruits with "apple", "mango", "banana"
+add "grape" to fruits
+say "There are {length of fruits} fruits"
+sort fruits
+say fruits
+say "First: {first of fruits}, second: {item 2 of fruits}"
+
+to greet someone
+  say "Welcome, " + someone
+end
+greet "Arif"
+
+to double a_number
+  give back a_number times 2
+end
+set result to double 21
+say result
+say double(5) + 1
+
+make a thing called rocket with fuel 100, mass 500
+subtract 10 from rocket's fuel
+say "Fuel left: {rocket's fuel}"
+say rocket
+
+set scores to {math: 90, art: 75}
+for each subject and score in scores
+  say "{subject}: {score}"
+end
+
+try
+  set x to 10 divided by 0
+if it fails
+  say "Caught: {error}"
+end
+
+set total to 0
+set n to 1
+while n is at most 100
+  add n to total
+  increase n by 1
+end
+say "Sum 1..100 = {total}"
+
+set words to split "the quick brown fox" by " "
+say join words with "-"
+say uppercase of "plain"
+say "banana" contains "nan"
+say 7 is between 1 and 10
+say 2 to the power of 10
+say 0.1 + 0.2
+say random number from 1 to 1
+set evens to filter([1,2,3,4,5,6], fn x => x is even)
+say evens
+say transform(evens, fn x => x * 10)
+say not (3 > 5) and yes
+
+to factorial n
+  if n is at most 1 then give back 1
+  give back n times factorial(n - 1)
+end
+say factorial of 10
+
+write "line one" to file "plain_test.txt"
+append "line two" to file "plain_test.txt"
+read file "plain_test.txt" into notes
+say lines of notes
+
+for each fruit in fruits
+  if fruit is "banana" then skip
+  if fruit is "mango" then stop
+  say "loop: {fruit}"
+end
+say json(scores)
+say from_json("\{\"a\": [1, 2, \{\"b\": true\}]\}")
+remove "apple" from fruits
+say fruits
+say "Done."
+delete file "plain_test.txt"
