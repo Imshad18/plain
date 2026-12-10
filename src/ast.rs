@@ -66,6 +66,7 @@ pub enum Expr {
     RandomNum(Box<Expr>, Box<Expr>),
     RandomItem(Box<Expr>),
     Lambda(Rc<FuncDef>),
+    DbAll(Box<Expr>, Box<Expr>),
 }
 
 #[derive(Debug)]
@@ -154,6 +155,16 @@ pub struct SpriteSpec {
 }
 
 #[derive(Debug, Clone)]
+pub struct Spec3D {
+    pub name: Option<String>,
+    pub shape: String,
+    pub size: Vec<Expr>,
+    pub color: Option<Expr>,
+    pub at: Option<[Expr; 3]>,
+    pub model: Option<Expr>,
+}
+
+#[derive(Debug, Clone)]
 pub enum S {
     Set(Expr, Expr),
     Remember(String, Expr),
@@ -215,4 +226,20 @@ pub enum S {
     StartApp,
     Widget(Widget),
     GoTo(Expr),
+    // web
+    Route(Option<String>, Expr, Vec<Stmt>),
+    Reply(Expr, Option<String>, Option<Expr>, bool, bool),
+    ServeFiles(Expr),
+    StartServer(Option<Expr>),
+    // database
+    OpenDb(Expr, String),
+    DbSave(Expr, Expr, Expr),
+    DbDelete(Expr, Expr, Expr),
+    DbClear(Expr, Expr),
+    // physics and 3d
+    Flag(Expr, String),
+    Make3D(Spec3D),
+    LoadModel(Expr, String),
+    Camera(Option<[Expr; 3]>, Option<[Expr; 3]>),
+    CameraFollow(Expr, Option<[Expr; 3]>),
 }

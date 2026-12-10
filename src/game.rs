@@ -34,6 +34,12 @@ pub struct GameState {
     pub loaded_sounds: HashMap<String, Sound>,
     pub play_queue: Vec<(String, bool)>,
     pub stop_all: bool,
+    pub uses_3d: bool,
+    pub cam_pos: [f32; 3],
+    pub cam_target: [f32; 3],
+    pub cam_follow: Option<(Value, [f32; 3])>,
+    pub cam_snapped: bool,
+    pub models: HashMap<String, crate::scene3d::Model>,
 }
 
 impl Default for GameState {
@@ -57,6 +63,12 @@ impl Default for GameState {
             loaded_sounds: HashMap::new(),
             play_queue: Vec::new(),
             stop_all: false,
+            uses_3d: false,
+            cam_pos: [0.0, 6.0, -12.0],
+            cam_target: [0.0, 0.0, 0.0],
+            cam_follow: None,
+            cam_snapped: false,
+            models: HashMap::new(),
         }
     }
 }
@@ -222,6 +234,10 @@ pub fn tick(it: &mut Interp, with_input: bool) -> R<()> {
             break;
         }
     }
+    if with_input && !it.game.stopped {
+        let objs = it.collect_sprites();
+        crate::scene3d::physics_step(it, &objs);
+    }
     Ok(())
 }
 
@@ -320,7 +336,12 @@ fn render(it: &mut Interp, error: &Option<String>) {
         (0.0, 0.0)
     };
 
-    for s in it.collect_sprites() {
+    let all = it.collect_sprites();
+    if it.game.uses_3d {
+        let objs: Vec<Value> = all.iter().filter(|o| o.is_kind("object3d")).cloned().collect();
+        crate::scene3d::render(it, &objs);
+    }
+    for s in all.into_iter().filter(|o| o.is_kind("sprite")) {
         if !s.get("visible").truthy() {
             continue;
         }

@@ -17,6 +17,7 @@ pub enum Value {
     List(List),
     Map(Map),
     Func(Rc<FuncDef>),
+    Closure(Rc<FuncDef>, Rc<std::collections::HashMap<String, Value>>),
 }
 
 impl Value {
@@ -37,7 +38,7 @@ impl Value {
             Value::Text(s) => !s.is_empty(),
             Value::List(l) => !l.borrow().is_empty(),
             Value::Map(m) => !m.borrow().is_empty(),
-            Value::Func(_) => true,
+            Value::Func(_) | Value::Closure(..) => true,
         }
     }
     pub fn kind(&self) -> &'static str {
@@ -53,7 +54,7 @@ impl Value {
                 Some(Value::Text(k)) if &**k == "sound" => "sound",
                 _ => "map",
             },
-            Value::Func(_) => "function",
+            Value::Func(_) | Value::Closure(..) => "function",
         }
     }
     pub fn is_kind(&self, k: &str) -> bool {
@@ -201,7 +202,7 @@ pub fn repr(v: &Value, depth: usize) -> String {
             s.push('}');
             s
         }
-        Value::Func(f) => format!("<function {}>", f.name),
+        Value::Func(f) | Value::Closure(f, _) => format!("<function {}>", f.name),
     }
 }
 
@@ -221,7 +222,7 @@ pub fn to_json(v: &Value) -> String {
                 .collect::<Vec<_>>()
                 .join(",")
         ),
-        Value::Func(_) => "null".into(),
+        Value::Func(_) | Value::Closure(..) => "null".into(),
     }
 }
 

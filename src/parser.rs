@@ -11,7 +11,7 @@ pub const BUILTINS: &[&str] = &[
     "type", "sorted", "reversed", "exists", "lines", "words", "characters", "contains", "distance",
     "touches", "random", "position", "slice", "repeat_text", "json", "from_json", "time", "date",
     "angle", "clamp", "fetch", "unique", "index", "squared", "cube", "log", "env", "now",
-    "frame_time", "mouse_x", "mouse_y", "window_width", "window_height", "fps",
+    "frame_time", "mouse_x", "mouse_y", "window_width", "window_height", "fps", "download", "post",
 ];
 
 pub const COLORS: &[&str] = &[
@@ -43,7 +43,7 @@ const STATEMENT_WORDS: &[&str] = &[
     "import", "try", "fail", "error", "load", "every", "when", "move", "turn", "rotate", "keep", "play", "shake",
     "hide", "start", "run", "launch", "draw", "background", "screen", "page", "theme", "go", "title", "heading",
     "subtitle", "text", "label", "button", "checkbox", "toggle", "slider", "dropdown", "row", "column", "card",
-    "scroll", "spacer", "divider", "image", "progress", "link", "call", "do",
+    "scroll", "spacer", "divider", "image", "progress", "link", "call", "do", "reply", "respond", "serve", "open",
 ];
 
 /// Parse a single expression (used by the interactive prompt to show values).
@@ -64,6 +64,7 @@ pub fn parse_expression(src: &str, known: &HashSet<String>) -> Option<Expr> {
     }
 }
 
+#[allow(dead_code)]
 pub fn parse_program(src: &str) -> PResult<Vec<Stmt>> {
     parse_program_with(src, &HashSet::new())
 }
@@ -390,18 +391,25 @@ impl Parser {
                 if self.eat_word("everything") || self.eat_word("all") {
                     self.expect_word("from")?;
                     let t = self.target()?;
+                    if self.eat_word("table") {
+                        return Ok(S::DbClear(t, self.additive()?));
+                    }
                     return Ok(S::Set(t.clone(), Expr::Call("__empty_like".into(), vec![t])));
                 }
                 let e = self.expr()?;
                 self.expect_word("from")?;
-                Ok(S::Remove(e, self.target()?))
+                let t = self.target()?;
+                if self.eat_word("table") {
+                    return Ok(S::DbDelete(e, t, self.additive()?));
+                }
+                Ok(S::Remove(e, t))
             }
             "clear" | "empty" => {
                 self.advance();
                 let t = self.target()?;
                 Ok(S::Set(t.clone(), Expr::Call("__empty_like".into(), vec![t])))
             }
-            "insert" | "put" if self.word_at(1) != Some("a") || w == "insert" => {
+            "insert" | "put" if (self.word_at(1) != Some("a") && self.word_at(1) != Some("camera")) || w == "insert" => {
                 self.advance();
                 let e = self.expr()?;
                 if !self.eat_word("into") && !self.eat_word("in") {
@@ -542,8 +550,15 @@ impl Parser {
                 }
                 self.eat_word("end");
                 self.eat_word("of");
-                self.eat_word("file");
-                let f = self.expr()?;
+                if self.eat_word("file") {
+                    let f = self.expr()?;
+                    return Ok(S::WriteFile(e, f, w == "append"));
+                }
+                let f = self.unary()?;
+                if self.eat_word("table") {
+                    let t = self.additive()?;
+                    return Ok(S::DbSave(e, f, t));
+                }
                 Ok(S::WriteFile(e, f, w == "append"))
             }
             "delete" => {
@@ -593,7 +608,12 @@ impl Parser {
             "load" => {
                 self.advance();
                 self.eat_article();
-                let kind = self.eat_any(&["image", "picture", "sound", "music", "song"]).unwrap_or_else(|| "image".into());
+                let kind = self.eat_any(&["image", "picture", "sound", "music", "song", "model", "mesh"]).unwrap_or_else(|| "image".into());
+                if kind == "model" || kind == "mesh" {
+                    let path = self.additive()?;
+                    self.expect_word("as")?;
+                    return Ok(S::LoadModel(path, self.name()?));
+                }
                 let path = self.additive()?;
                 self.expect_word("as")?;
                 let n = self.name()?;
@@ -619,6 +639,85 @@ impl Parser {
                 };
                 let e = if mult != 1.0 { Expr::Binary(Op::Mul, Box::new(e), Box::new(Expr::Num(mult))) } else { e };
                 Ok(S::Every(e, self.body()?))
+            }
+            "when" if matches!(self.word_at(1), Some("someone") | Some("anyone") | Some("somebody") | Some("a")) && !(self.word_at(1) == Some("a") && self.word_at(2) == Some("key")) => {
+                self.advance();
+                self.eat_any(&["someone", "anyone", "somebody", "a", "user", "visitor"]);
+                let verb = self.name_any()?;
+                let method = match verb.as_str() {
+                    "visits" | "opens" | "gets" | "loads" | "views" => Some("GET".to_string()),
+                    "sends" | "posts" | "submits" | "creates" => Some("POST".to_string()),
+                    "updates" | "puts" | "changes" => Some("PUT".to_string()),
+                    "deletes" | "removes" => Some("DELETE".to_string()),
+                    "requests" | "calls" | "uses" => None,
+                    other => return self.err(format!("I don't understand 'when someone {}'. Try: when someone visits \"/\"", other)),
+                };
+                self.eat_any(&["to", "at"]);
+                self.eat_word("page");
+                // "/products/{id}" is a pattern, so the braces are kept as they are
+                let path = match self.peek().clone() {
+                    T::Str(raw) => {
+                        self.advance();
+                        Expr::Str(raw.replace("{{", "{").replace("}}", "}"))
+                    }
+                    _ => self.additive()?,
+                };
+                Ok(S::Route(method, path, self.body()?))
+            }
+            "reply" | "respond" | "answer" => {
+                self.advance();
+                self.eat_word("with");
+                let is_error = self.eat_word("error");
+                let is_file = !is_error && self.eat_word("file");
+                let e = self.additive()?;
+                let mut kind = None;
+                let mut status = None;
+                loop {
+                    if self.eat_word("as") {
+                        kind = Some(self.name_any()?);
+                    } else if self.eat_word("status") || self.eat_word("code") {
+                        status = Some(self.additive()?);
+                    } else if self.eat_sym(",") || self.eat_word("and") {
+                    } else {
+                        break;
+                    }
+                }
+                Ok(S::Reply(e, kind, status, is_error, is_file))
+            }
+            "serve" => {
+                self.advance();
+                self.eat_any(&["files", "folder", "static"]);
+                self.eat_any(&["from", "in"]);
+                self.eat_word("folder");
+                Ok(S::ServeFiles(self.additive()?))
+            }
+            "open" => {
+                self.advance();
+                self.eat_article();
+                if !self.eat_word("database") && !self.eat_word("db") {
+                    return self.err("I can open a database, like: open database \"shop.db\" as db");
+                }
+                let path = if self.is_word("as") { Expr::Str(":memory:".into()) } else { self.additive()? };
+                self.expect_word("as")?;
+                Ok(S::OpenDb(path, self.name()?))
+            }
+            "put" | "place" | "point" | "move" if self.word_at(1) == Some("camera") => {
+                self.advance();
+                self.advance();
+                let mut at = None;
+                let mut look = None;
+                if self.eat_word("at") || self.eat_word("to") {
+                    if w == "point" {
+                        look = Some(self.triple()?);
+                    } else {
+                        at = Some(self.triple()?);
+                    }
+                }
+                if self.eat_any(&["looking", "facing", "pointing"]).is_some() {
+                    self.eat_any(&["at", "toward", "towards"]);
+                    look = Some(self.triple()?);
+                }
+                Ok(S::Camera(at, look))
             }
             "when" => {
                 self.advance();
@@ -717,6 +816,18 @@ impl Parser {
                 self.advance();
                 self.eat_word("message");
                 Ok(S::HideMessage)
+            }
+            "start" | "run" | "launch" if matches!(self.word_at(1), Some("server") | Some("web")) => {
+                self.advance();
+                self.eat_word("web");
+                self.advance();
+                let port = if self.eat_word("on") || self.eat_word("at") {
+                    self.eat_word("port");
+                    Some(self.additive()?)
+                } else {
+                    None
+                };
+                Ok(S::StartServer(port))
             }
             "start" | "run" | "launch" => {
                 self.advance();
@@ -940,6 +1051,19 @@ impl Parser {
                     "wait", "use", "try", "move", "play", "draw", "button", "text", "title", "row", "column",
                     "screen", "start", "every", "when", "show", "load", "sort", "while", "remember", "stop",
                 ];
+                if suggest(&w, &known).is_none() && (self.at_line_end() || (self.starts_expr_at(1) && !matches!(self.peek_at(1), T::Word(x) if RESERVED.contains(&x.as_str())))) {
+                    // probably a command from a file brought in with 'use'
+                    self.advance();
+                    let mut args = Vec::new();
+                    if !self.at_line_end() {
+                        self.eat_word("with");
+                        args.push(self.expr()?);
+                        while self.eat_sym(",") {
+                            args.push(self.expr()?);
+                        }
+                    }
+                    return Ok(S::Expr(Expr::Call(w, args)));
+                }
                 let hint = suggest(&w, &known).map(|s| format!(" Did you mean '{}'?", s)).unwrap_or_default();
                 self.err(format!(
                     "I don't know the command '{}'.{} Lines start with a command like set, say, if, repeat, make or the name of something you defined with 'to'.",
@@ -1043,9 +1167,62 @@ impl Parser {
 
     fn make_stmt(&mut self) -> PResult<S> {
         self.advance();
+        // make player fall / make ground solid / make camera follow car
+        let save = self.pos;
+        if let Ok(t) = self.target() {
+            if self.eat_word("follow") || self.eat_word("chase") {
+                let who = self.expr()?;
+                let off = if self.eat_word("from") || self.eat_word("at") {
+                    self.eat_word("offset");
+                    Some(self.triple()?)
+                } else {
+                    None
+                };
+                let _ = t;
+                return Ok(S::CameraFollow(who, off));
+            }
+            if let Some(flag) = self.eat_any(&["fall", "solid", "bouncy", "bounce", "float", "still", "stop", "fly"]) {
+                if flag == "stop" {
+                    self.eat_any(&["falling", "moving"]);
+                }
+                return Ok(S::Flag(t, flag));
+            }
+        }
+        self.pos = save;
         self.eat_article();
         self.eat_any(&["new"]);
         let kind = self.name_any()?;
+        if matches!(kind.as_str(), "cube" | "sphere" | "plane" | "cylinder" | "model" | "pyramid" | "block") {
+            let mut spec = Spec3D { name: None, shape: kind.clone(), size: vec![], color: None, at: None, model: None };
+            if spec.shape == "block" {
+                spec.shape = "cube".into();
+            }
+            loop {
+                if self.at_line_end() {
+                    break;
+                }
+                if self.eat_any(&["called", "named"]).is_some() {
+                    spec.name = Some(self.name()?);
+                } else if self.eat_word("from") || self.eat_word("using") {
+                    spec.model = Some(self.additive()?);
+                } else if self.eat_word("sized") || self.eat_word("size") {
+                    spec.size.push(self.additive()?);
+                    while self.eat_word("by") || self.eat_word("x") {
+                        spec.size.push(self.additive()?);
+                    }
+                } else if self.eat_word("colored") || self.eat_word("color") || self.eat_word("in") {
+                    spec.color = Some(self.color_expr()?);
+                } else if self.is_color_word() {
+                    spec.color = Some(self.color_expr()?);
+                } else if self.eat_word("at") {
+                    spec.at = Some(self.triple()?);
+                } else if self.eat_sym(",") || self.eat_word("and") {
+                } else {
+                    return self.err(format!("I don't understand {} here. Try: make a cube called box sized 2 colored red at 0, 1, 0", self.describe()));
+                }
+            }
+            return Ok(S::Make3D(spec));
+        }
         match kind.as_str() {
             "list" => {
                 self.eat_any(&["called", "named"]);
@@ -1082,7 +1259,7 @@ impl Parser {
                 }
                 Ok(S::MakeMap(n, entries))
             }
-            "sprite" | "player" | "character" | "object2d" => {
+            "sprite" | "object2d" => {
                 let mut spec = SpriteSpec { name: None, image: None, shape: None, size: None, color: None, at: None };
                 loop {
                     if self.at_line_end() {
@@ -1305,6 +1482,19 @@ impl Parser {
         }
         let y = self.additive()?;
         Ok((x, y))
+    }
+
+    fn triple(&mut self) -> PResult<[Expr; 3]> {
+        let x = self.additive()?;
+        if !self.eat_sym(",") {
+            return self.err("I expected three numbers here, like: 0, 5, -10");
+        }
+        let y = self.additive()?;
+        if !self.eat_sym(",") {
+            return self.err("I expected three numbers here, like: 0, 5, -10");
+        }
+        let z = self.additive()?;
+        Ok([x, y, z])
     }
 
     fn by_pair(&mut self) -> PResult<(Expr, Expr)> {
@@ -1779,6 +1969,19 @@ impl Parser {
                 }
                 let l = self.unary()?;
                 return Ok(Expr::Index(Box::new(l), Box::new(i)));
+            }
+            "everything" | "rows" | "all" if matches!(self.word_at(1), Some("in") | Some("from") | Some("of")) => {
+                self.advance();
+                self.advance();
+                let db = self.unary()?;
+                self.expect_word("table")?;
+                let t = self.additive()?;
+                return Ok(Expr::DbAll(Box::new(db), Box::new(t)));
+            }
+            "fetch" | "download" if self.starts_expr_at(1) && !matches!(self.peek_at(1), T::Sym(s) if s == "(") && self.word_at(1) != Some("of") => {
+                self.advance();
+                let url = self.additive()?;
+                return Ok(Expr::Call(w.clone(), vec![url]));
             }
             "split" => {
                 self.advance();

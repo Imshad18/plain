@@ -9,6 +9,10 @@ mod lexer;
 mod parser;
 mod ui;
 mod value;
+mod web;
+mod db;
+mod scene3d;
+mod packages;
 
 use interp::{Flow, Interp};
 use std::io::{BufRead, Write};
@@ -35,21 +39,26 @@ fn run_file(path: &str) -> i32 {
         }
     };
     let name = Path::new(path).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| path.to_string());
-    let prog = match parser::parse_program(&src) {
+    let base = Path::new(path).parent().map(|p| p.to_path_buf()).unwrap_or_else(|| PathBuf::from("."));
+    let base = if base.as_os_str().is_empty() { PathBuf::from(".") } else { base };
+    let mut known = std::collections::HashSet::new();
+    packages::imported_names(&base, &src, 0, &mut known);
+    let prog = match parser::parse_program_with(&src, &known) {
         Ok(p) => p,
         Err((line, msg)) => {
             show_error(&src, &name, line, &msg);
             return 1;
         }
     };
-    let base = Path::new(path).parent().map(|p| p.to_path_buf()).unwrap_or_else(|| PathBuf::from("."));
-    let base = if base.as_os_str().is_empty() { PathBuf::from(".") } else { base };
     let mut it = Interp::new(base);
     match it.run_program(&prog) {
         Ok(()) => {
             // a program that set up screens or a game but forgot to start it
             if !it.app.screens.is_empty() {
                 return start_app(it);
+            }
+            if !it.web.routes.is_empty() {
+                return web::run_server(it, 8080);
             }
             if !it.game.frame_handlers.is_empty() || !it.game.timers.is_empty() && it.game.window.is_some() {
                 game::run(it);
@@ -62,6 +71,7 @@ fn run_file(path: &str) -> i32 {
             0
         }
         Err(Flow::StartApp) => start_app(it),
+        Err(Flow::StartServer(port)) => web::run_server(it, port),
         Err(Flow::Err(e)) => {
             show_error(&src, &name, e.line, &e.msg);
             1
@@ -223,6 +233,22 @@ fn main() {
             Some(n) => new_project(n),
             None => {
                 eprintln!("What should it be called? Try: plain new hello");
+                1
+            }
+        },
+        Some("install") | Some("add") => match args.get(1) {
+            Some(spec) => match packages::install(&PathBuf::from("."), spec) {
+                Ok(p) => {
+                    println!("Installed {} -> {}", spec, p.display());
+                    0
+                }
+                Err(e) => {
+                    eprintln!("I couldn't install {}: {}", spec, e);
+                    1
+                }
+            },
+            None => {
+                eprintln!("Which package? Try: plain install imshad18/colors");
                 1
             }
         },

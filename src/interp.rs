@@ -26,6 +26,7 @@ pub enum Flow {
     Quit,
     StartGame,
     StartApp,
+    StartServer(u16),
     Err(PlainError),
 }
 
@@ -42,6 +43,9 @@ pub struct Interp {
     pub base_dir: PathBuf,
     pub next_id: u64,
     pub in_ui_frame: bool,
+    pub web: crate::web::WebState,
+    pub dbs: HashMap<String, rusqlite::Connection>,
+    pub imported: HashSet<PathBuf>,
 }
 
 impl Interp {
@@ -57,6 +61,9 @@ impl Interp {
             base_dir,
             next_id: 1,
             in_ui_frame: false,
+            web: Default::default(),
+            dbs: HashMap::new(),
+            imported: HashSet::new(),
         }
     }
 
@@ -463,8 +470,9 @@ impl Interp {
                 Ok(())
             }
             S::Use(m) => match m.as_str() {
-                "game" | "games" | "graphics" | "ui" | "app" | "apps" | "window" | "web" | "files" | "math" | "text" => Ok(()),
-                other => self.fail(format!("There's no module called '{}'. Available: game, ui", other)),
+                "game" | "games" | "graphics" | "ui" | "app" | "apps" | "window" | "web" | "files" | "math" | "text" | "3d" | "physics"
+                | "database" | "db" | "server" | "internet" => Ok(()),
+                other => self.import(other),
             },
             S::Try(a, b) => match self.exec_block(a) {
                 Err(Flow::Err(e)) => {
@@ -549,6 +557,20 @@ impl Interp {
                     amt *= self.game.dt as f64;
                 }
                 let obj = self.sprite_of(t)?;
+                if obj.is_kind("object3d") {
+                    let yaw = obj.getf("rotation").to_radians();
+                    let (dx, dy, dz) = match dir {
+                        Dir::Up => (0.0, amt, 0.0),
+                        Dir::Down => (0.0, -amt, 0.0),
+                        Dir::Forward => (yaw.sin() * amt, 0.0, yaw.cos() * amt),
+                        Dir::Right => (-yaw.cos() * amt, 0.0, yaw.sin() * amt),
+                        Dir::Left => (yaw.cos() * amt, 0.0, -yaw.sin() * amt),
+                    };
+                    obj.set("x", Value::Num(obj.getf("x") + dx));
+                    obj.set("y", Value::Num(obj.getf("y") + dy));
+                    obj.set("z", Value::Num(obj.getf("z") + dz));
+                    return Ok(());
+                }
                 let (dx, dy) = match dir {
                     Dir::Left => (-amt, 0.0),
                     Dir::Right => (amt, 0.0),
@@ -577,6 +599,9 @@ impl Interp {
                     a *= self.game.dt as f64;
                 }
                 let obj = self.sprite_of(t)?;
+                if obj.is_kind("object3d") && !*absolute {
+                    a = -a;
+                }
                 let r = if *absolute { a } else { obj.getf("rotation") + a };
                 obj.set("rotation", Value::Num(r.rem_euclid(360.0)));
                 Ok(())
@@ -676,6 +701,117 @@ impl Interp {
                     }
                     None => self.fail(format!("There's no screen called \"{}\"", name)),
                 }
+            }
+            S::Route(method, path, b) => {
+                let p = self.eval(path)?.to_string();
+                self.web.routes.push(crate::web::Route { method: method.clone(), pattern: p, body: Rc::new(b.clone()) });
+                Ok(())
+            }
+            S::Reply(e, kind, status, is_error, is_file) => {
+                let v = self.eval(e)?;
+                let st = match status {
+                    Some(x) => Some(self.eval_num(x, "status")? as u16),
+                    None => None,
+                };
+                self.make_reply(v, kind.as_deref(), st, *is_error, *is_file)
+            }
+            S::ServeFiles(e) => {
+                let d = self.eval(e)?.to_string();
+                let p = self.path(&d);
+                self.web.static_dirs.push(p);
+                Ok(())
+            }
+            S::StartServer(port) => {
+                let p = match port {
+                    Some(e) => self.eval_num(e, "port")?,
+                    None => 8080.0,
+                };
+                if !(1.0..=65535.0).contains(&p) {
+                    return self.fail("A port must be a number from 1 to 65535, like 8080");
+                }
+                Err(Flow::StartServer(p as u16))
+            }
+            S::OpenDb(path, n) => {
+                let p = self.eval(path)?.to_string();
+                let db = self.db_open(&p)?;
+                self.set_var(n, db);
+                Ok(())
+            }
+            S::DbSave(e, db, t) => {
+                let item = self.eval(e)?;
+                let dbv = self.eval(db)?;
+                let tn = self.eval(t)?.to_string();
+                self.db_save(&item, &dbv, &tn)
+            }
+            S::DbDelete(e, db, t) => {
+                let item = self.eval(e)?;
+                let dbv = self.eval(db)?;
+                let tn = self.eval(t)?.to_string();
+                self.db_delete(&item, &dbv, &tn)
+            }
+            S::DbClear(db, t) => {
+                let dbv = self.eval(db)?;
+                let tn = self.eval(t)?.to_string();
+                self.db_clear(&dbv, &tn)
+            }
+            S::Flag(t, flag) => {
+                let obj = self.sprite_of(t)?;
+                let is3d = obj.is_kind("object3d");
+                let ensure_v = |o: &Value| {
+                    for k in ["vx", "vy", "vz"] {
+                        if o.get(k).num().is_none() {
+                            o.set(k, Value::Num(0.0));
+                        }
+                    }
+                };
+                match flag.as_str() {
+                    "fall" => {
+                        obj.set("falls", Value::Bool(true));
+                        ensure_v(&obj);
+                    }
+                    "solid" => obj.set("solid", Value::Bool(true)),
+                    "bouncy" | "bounce" => {
+                        obj.set("bounce", Value::Num(0.7));
+                        ensure_v(&obj);
+                    }
+                    "float" | "fly" => obj.set("falls", Value::Bool(false)),
+                    _ => {
+                        obj.set("vx", Value::Num(0.0));
+                        obj.set("vy", Value::Num(0.0));
+                        if is3d {
+                            obj.set("vz", Value::Num(0.0));
+                        }
+                    }
+                }
+                Ok(())
+            }
+            S::Make3D(spec) => self.make_3d(spec),
+            S::LoadModel(p, n) => {
+                let path = self.eval(p)?.to_string();
+                let full = self.path(&path);
+                let v = crate::scene3d::load_obj(self, &full)?;
+                self.set_var(n, v);
+                Ok(())
+            }
+            S::Camera(at, look) => {
+                if let Some([x, y, z]) = at {
+                    let p = [self.eval_num(x, "x")? as f32, self.eval_num(y, "y")? as f32, self.eval_num(z, "z")? as f32];
+                    self.game.cam_pos = p;
+                    self.game.cam_follow = None;
+                }
+                if let Some([x, y, z]) = look {
+                    self.game.cam_target = [self.eval_num(x, "x")? as f32, self.eval_num(y, "y")? as f32, self.eval_num(z, "z")? as f32];
+                }
+                Ok(())
+            }
+            S::CameraFollow(who, off) => {
+                let v = self.eval(who)?;
+                let o = match off {
+                    Some([x, y, z]) => [self.eval_num(x, "x")? as f32, self.eval_num(y, "y")? as f32, self.eval_num(z, "z")? as f32],
+                    None => [0.0, 4.0, -9.0],
+                };
+                self.game.cam_follow = Some((v, o));
+                Ok(())
             }
             S::Widget(w) => {
                 if self.in_ui_frame {
@@ -1012,7 +1148,15 @@ impl Interp {
                     other => self.fail(format!("I can't pick a random item from {}", article(other.kind()))),
                 }
             }
-            Expr::Lambda(f) => Ok(Value::Func(f.clone())),
+            Expr::Lambda(f) => match self.frames.last() {
+                Some(fr) if !fr.is_empty() => Ok(Value::Closure(f.clone(), Rc::new(fr.clone()))),
+                _ => Ok(Value::Func(f.clone())),
+            },
+            Expr::DbAll(db, t) => {
+                let dbv = self.eval(db)?;
+                let tn = self.eval(t)?.to_string();
+                self.db_all(&dbv, &tn)
+            }
         }
     }
 
@@ -1186,8 +1330,10 @@ impl Interp {
     }
 
     pub fn call(&mut self, name: &str, args: Vec<Value>) -> R<Value> {
-        if let Some(Value::Func(f)) = self.get_var(name) {
-            return self.call_func(&f, args);
+        match self.get_var(name) {
+            Some(Value::Func(f)) => return self.call_func(&f, args),
+            Some(c @ Value::Closure(..)) => return self.call_value(&c, args),
+            _ => {}
         }
         crate::builtins::call_builtin(self, name, args)
     }
@@ -1195,6 +1341,21 @@ impl Interp {
     pub fn call_value(&mut self, f: &Value, args: Vec<Value>) -> R<Value> {
         match f {
             Value::Func(f) => self.call_func(f, args),
+            Value::Closure(f, env) => {
+                let mut frame = (**env).clone();
+                for (i, p) in f.params.iter().enumerate() {
+                    frame.insert(p.clone(), args.get(i).cloned().unwrap_or(Value::Nothing));
+                }
+                self.frames.push(frame);
+                let r = self.exec_block(&f.body);
+                self.frames.pop();
+                match r {
+                    Ok(()) => Ok(Value::Nothing),
+                    Err(Flow::Return(v)) => Ok(v),
+                    Err(Flow::Break) | Err(Flow::Continue) => Ok(Value::Nothing),
+                    Err(e) => Err(e),
+                }
+            }
             Value::Text(name) => {
                 let n = name.to_string();
                 self.call(&n, args)
@@ -1216,7 +1377,7 @@ impl Interp {
                     if !seen.insert(p) {
                         return;
                     }
-                    if v.is_kind("sprite") {
+                    if v.is_kind("sprite") || v.is_kind("object3d") {
                         out.push(v.clone());
                         return;
                     }
@@ -1342,6 +1503,10 @@ pub fn touches(a: &Value, b: &Value) -> bool {
         (Value::Map(_), Value::Map(_)) => {
             if !a.get("visible").truthy() && a.is_kind("sprite") || !b.get("visible").truthy() && b.is_kind("sprite") {
                 return false;
+            }
+            if a.is_kind("object3d") && b.is_kind("object3d") {
+                let ov = |k: &str, s: &str| (a.getf(k) - b.getf(k)).abs() * 2.0 < a.getf(s) + b.getf(s);
+                return ov("x", "width") && ov("y", "height") && ov("z", "depth");
             }
             let (ax, ay, aw, ah) = (a.getf("x"), a.getf("y"), a.getf("width"), a.getf("height"));
             let (bx, by, bw, bh) = (b.getf("x"), b.getf("y"), b.getf("width"), b.getf("height"));

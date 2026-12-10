@@ -388,7 +388,51 @@ pub fn call_builtin(i: &mut Interp, name: &str, args: Vec<Value>) -> R<Value> {
         "mouse_y" => Value::Num(i.game.mouse_pos().1 as f64),
         "window_width" => Value::Num(i.game.size().0 as f64),
         "window_height" => Value::Num(i.game.size().1 as f64),
-        "fetch" => return i.fail("Web requests are coming in the next version of Plain"),
+        "fetch" | "get" => {
+            need(i, name, a, 1)?;
+            let url = a[0].to_string();
+            let opts = a.get(1).cloned().unwrap_or(Value::Nothing);
+            let method = match opts.get("method") {
+                Value::Nothing => "GET".to_string(),
+                m => m.to_string(),
+            };
+            let body = opts.get("body");
+            let headers = opts.get("headers");
+            return crate::web::fetch(i, &url, &method, Some(&body), Some(&headers));
+        }
+        "post" | "put" | "patch" => {
+            need(i, name, a, 1)?;
+            let url = a[0].to_string();
+            let body = a.get(1).cloned().unwrap_or(Value::Nothing);
+            let headers = a.get(2).cloned().unwrap_or(Value::Nothing);
+            return crate::web::fetch(i, &url, name, Some(&body), Some(&headers));
+        }
+        "download" => {
+            need(i, name, a, 2)?;
+            return crate::web::download(i, &a[0].to_string(), &a[1].to_string());
+        }
+        "url_encode" => {
+            let s = a.first().map(|v| v.to_string()).unwrap_or_default();
+            let mut o = String::new();
+            for b in s.bytes() {
+                if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+                    o.push(b as char);
+                } else {
+                    o.push_str(&format!("%{:02X}", b));
+                }
+            }
+            Value::text(o)
+        }
+        "find_by_id" => {
+            need(i, name, a, 3)?;
+            let id = num(i, name, &a[2])?;
+            return i.db_find(&a[0].clone(), &a[1].to_string(), id);
+        }
+        "sql" => {
+            need(i, name, a, 2)?;
+            let db = a[0].clone();
+            return i.db_sql(&db, &a[1].to_string(), a.get(2));
+        }
         _ => {
             let mut names: Vec<&str> = BUILTINS.to_vec();
             let user: Vec<String> = i.globals.iter().filter(|(_, v)| matches!(v, Value::Func(_))).map(|(k, _)| k.clone()).collect();

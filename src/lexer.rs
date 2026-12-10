@@ -116,6 +116,15 @@ pub fn lex(src: &str) -> Result<Vec<Token>, (usize, String)> {
                     i += 1;
                 }
             }
+            if i < chars.len() && chars[i].is_alphabetic() {
+                // words like 3d and 2d
+                while i < chars.len() && (chars[i].is_alphanumeric() || chars[i] == '_') {
+                    i += 1;
+                }
+                let w: String = chars[start..i].iter().collect::<String>().to_lowercase();
+                push(&mut out, T::Word(w), line);
+                continue;
+            }
             let text: String = chars[start..i].iter().filter(|c| **c != '_').collect();
             let n: f64 = text.parse().map_err(|_| (line, format!("'{}' is not a valid number", text)))?;
             push(&mut out, T::Num(n), line);
