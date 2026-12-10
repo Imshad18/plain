@@ -1,0 +1,65 @@
+# A quick tour of Plain
+
+# Values
+set name to "Plain"
+set version to 0.1
+set ready to yes
+say "Welcome to {name} {version}"
+
+# Lists
+make a list called planets with "Mercury", "Venus", "Earth", "Mars"
+add "Jupiter" to planets
+say "There are {count of planets} planets in the list"
+say "The third one is {item 3 of planets}"
+
+for each planet in planets
+  if planet starts with "M" then say "{planet} starts with M"
+end
+
+# Things (maps)
+make a thing called rocket with name "Falcon", fuel 100, crew 4
+subtract 35 from rocket's fuel
+say "{rocket's name} has {rocket's fuel}% fuel and {rocket's crew} crew"
+
+# Your own commands
+to launch ship
+  if ship's fuel is less than 20 then
+    fail with "Not enough fuel"
+  end
+  say "{ship's name} is launching!"
+  give back ship's fuel - 20
+end
+
+try
+  set left to launch(rocket)
+  say "Fuel after launch: {left}"
+if it fails
+  say "Launch failed: {error}"
+end
+
+# Math
+say "2 to the power of 8 is {2 to the power of 8}"
+say "The square root of 144 is {sqrt of 144}"
+say "Average of 3, 7, 11 is {average of [3, 7, 11]}"
+say "A dice roll: {random number from 1 to 6}"
+
+# Loops
+set countdown to 5
+repeat while countdown is greater than 0
+  say "{countdown}..."
+  subtract 1 from countdown
+end
+say "Liftoff!"
+
+# Working with lists
+set numbers to [5, 3, 9, 1, 7]
+say "Sorted: {sorted of numbers}"
+say "Doubled: {transform(numbers, fn n => n * 2)}"
+say "Big ones: {filter(numbers, fn n => n > 4)}"
+say "Total: {sum of numbers}"
+
+# Files
+write "Plain was here" to file "tour_output.txt"
+read file "tour_output.txt" into saved
+say "The file says: {saved}"
+delete file "tour_output.txt"

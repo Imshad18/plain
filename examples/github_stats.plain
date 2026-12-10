@@ -1,0 +1,17 @@
+# GitHub stats: read live data from a web API
+
+ask "Which GitHub user?" and store it in user
+if user is nothing or user is empty then set user to "Imshad18"
+
+set profile to fetch "https://api.github.com/users/{user}"
+say "{profile's name} has {profile's public_repos} public repos and {profile's followers} followers."
+
+set repos to fetch "https://api.github.com/users/{user}/repos?per_page=100"
+set repos to sort_by(repos, fn r => r's stargazers_count)
+reverse repos
+
+say "Top repos:"
+for each repo and n in repos
+  if n is greater than 5 then stop
+  say "  {n}. {repo's name} ({repo's stargazers_count} stars, {repo's language})"
+end

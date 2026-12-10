@@ -1,0 +1,32 @@
+# Notes: write notes and save them to a file
+
+use ui
+
+make a window "Notes" sized 520 by 560
+
+remember notes as ""
+remember status as "Not saved yet"
+
+if exists("my_notes.txt") then
+  read file "my_notes.txt" into notes
+  set status to "Loaded your notes"
+end
+
+screen "Notes"
+  title "Notes"
+  text status in gray, small
+  text area bound to notes, placeholder "Start typing..."
+  row
+    button "Save" colored green when clicked
+      write notes to file "my_notes.txt"
+      set status to "Saved {count of words of notes} words"
+    end
+    button "Clear" when clicked
+      set notes to ""
+      set status to "Cleared"
+    end
+  end
+  text "{count of characters of notes} characters" in gray, small
+end
+
+start the app

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plain runner</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #12141c; overflow: hidden; }
+  canvas { width: 100%; height: 100%; display: block; outline: none; }
+</style>
+</head>
+<body>
+<canvas id="glcanvas" tabindex="1"></canvas>
+<script>
+  function fromB64(b64) {
+    const bin = atob(b64.replace(/-/g, "+").replace(/_/g, "/"));
+    return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+  }
+  try { window.PLAIN_CODE = location.hash.length > 1 ? fromB64(location.hash.slice(1)) : ""; } catch (e) { window.PLAIN_CODE = ""; }
+  window.plainOutput = line => parent.postMessage({ plain: line }, "*");
+  window.addEventListener("error", e => parent.postMessage({ plainError: String(e.message) }, "*"));
+</script>
+<script>var register_plugin;</script>
+<script src="mq_js_bundle.js"></script>
+<script src="plain-web.js"></script>
+<script>load("plain.wasm"); document.getElementById("glcanvas").focus();</script>
+</body>
+</html>

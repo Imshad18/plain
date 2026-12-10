@@ -1,0 +1,69 @@
+# My Tasks: a to-do app with two screens
+
+use ui
+
+make a window "My Tasks" sized 460 by 640
+
+remember tasks as an empty list
+remember new_task as ""
+remember dark_mode as no
+remember text_size as 16
+
+to add_task
+  if trim of new_task is not empty then
+    add {name: new_task, done: no} to tasks
+    set new_task to ""
+  end
+end
+
+to count_done
+  set n to 0
+  for each task in tasks
+    if task's done then add 1 to n
+  end
+  give back n
+end
+
+screen "Tasks" with icon "list"
+  title "My Tasks"
+  text "{count_done} of {count of tasks} done" in gray
+
+  row
+    text field bound to new_task, placeholder "What needs doing?", width 270 when submitted add_task
+    button "Add" colored blue when clicked add_task
+  end
+
+  if tasks is empty then
+    spacer 20
+    text "Nothing to do. Nice." in gray, italic
+  end
+
+  for each task in tasks
+    card
+      row
+        checkbox bound to task's done
+        text task's name, size text_size, crossed out when task's done
+        button "Delete" colored red, small when clicked remove task from tasks
+      end
+    end
+  end
+end
+
+screen "Settings" with icon "gear"
+  title "Settings"
+  toggle "Dark mode" bound to dark_mode
+  slider "Text size" from 12 to 24 bound to text_size
+  divider
+  button "Clear finished tasks" when clicked
+    set tasks to filter(tasks, fn t => not t's done)
+    show message "Finished tasks cleared."
+  end
+  spacer
+  text "Made with Plain" in gray, small
+end
+
+every frame
+  if dark_mode then theme dark otherwise theme light
+end
+
+start the app

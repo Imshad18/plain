@@ -1,0 +1,69 @@
+# Space Dodge
+# Move with the left and right arrow keys. Dodge the falling rocks.
+
+use game
+
+make a window "Space Dodge" sized 800 by 600
+background is dark navy
+
+make a sprite called player as a box sized 50 by 30 colored sky at 375, 540
+remember rocks as an empty list
+remember stars as an empty list
+remember score as 0
+remember speed as 200
+remember alive as yes
+
+# a few stars for the background
+repeat 60 times
+  make a sprite as a circle sized 3 by 3 colored white at random number from 0 to 800, random number from 0 to 600
+  set it's layer to -1
+  set it's opacity to 0.6
+  add it to stars
+end
+
+every 0.6 seconds
+  make a sprite as a circle sized 40 by 40 colored orange at random number from 0 to 760, -50
+  add it to rocks
+end
+
+every frame
+  if left key is held then move player left by 380 per second
+  if right key is held then move player right by 380 per second
+  keep player inside window
+
+  for each star in stars
+    move star down by 40 per second
+    if star is below window then set star's y to 0
+  end
+
+  for each rock in rocks
+    move rock down by speed per second
+    if rock touches player then
+      shake screen
+      show message "Game over!\nScore: {score}\nPress R to play again"
+      set alive to no
+      stop game
+    end
+    if rock is below window then
+      remove rock from rocks
+      add 1 to score
+    end
+  end
+
+  increase speed by 6 per second
+  draw text "Score: {score}" at 20, 16 size 30 white
+end
+
+when r key is pressed
+  if alive is no then
+    clear rocks
+    set score to 0
+    set speed to 200
+    set alive to yes
+    move player to 375, 540
+    hide message
+    resume game
+  end
+end
+
+start the game

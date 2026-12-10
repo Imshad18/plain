@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try Plain</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { height: 100vh; display: flex; flex-direction: column; }
+  .bar { display: flex; gap: 10px; align-items: center; padding: 10px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .bar select, .bar button { font: inherit; font-size: 14px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
+  .bar button.run { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  .bar .hint { color: var(--muted); font-size: 13px; margin-left: auto; }
+  .play { flex: 1; display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
+  textarea { width: 100%; height: 100%; resize: none; border: 0; outline: none; padding: 18px 20px; background: var(--code-bg); color: var(--code-ink); font: 14px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace; tab-size: 2; }
+  .right { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); }
+  iframe { flex: 1; border: 0; width: 100%; background: #12141c; min-height: 240px; }
+  .out { height: 30%; min-height: 110px; overflow: auto; margin: 0; padding: 12px 16px; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; background: #fff; border-top: 1px solid var(--line); white-space: pre-wrap; }
+  .out .err { color: #c62a40; }
+  @media (max-width: 860px) { .play { grid-template-columns: 1fr; grid-template-rows: 45vh 1fr; } .right { border-left: 0; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="index.html">Plain<span>.</span></a>
+  <nav>
+    <a class="on" href="play.html">Try it</a>
+    <a href="guide.html">Guide</a>
+    <a href="index.html#download">Download</a>
+    <a href="https://github.com/Imshad18/plain">GitHub</a>
+  </nav>
+</header>
+<div class="bar">
+  <select id="examples">
+    <option value="">Examples...</option>
+    <option value="hello">Hello</option>
+    <option value="tour.plain">A tour of Plain</option>
+    <option value="guess_the_number.plain">Guess the number</option>
+    <option value="space_dodge.plain">Space Dodge (game)</option>
+    <option value="asteroids.plain">Asteroids (game)</option>
+    <option value="jumper.plain">Jumper (platformer)</option>
+    <option value="drive3d.plain">Drive 3D</option>
+  </select>
+  <button class="run" id="run">Run ▶</button>
+  <button id="share">Copy link</button>
+  <span class="hint">Ctrl+Enter runs. Click the game to use the keyboard. Apps with screens, web servers and databases need the desktop version.</span>
+</div>
+<div class="play">
+  <textarea id="code" spellcheck="false"></textarea>
+  <div class="right">
+    <iframe id="runner" title="Program"></iframe>
+    <pre class="out" id="out"></pre>
+  </div>
+</div>
+<script>
+const HELLO = `# Change this and press Run
+set name to "friend"
+say "Hello, {name}!"
+
+make a list called planets with "Mercury", "Venus", "Earth", "Mars"
+for each planet and n in planets
+  say "{n}. {planet}"
+end
+
+to double x
+  give back x * 2
+end
+say "Double 21 is {double(21)}"
+`;
+const code = document.getElementById("code");
+const out = document.getElementById("out");
+const runner = document.getElementById("runner");
+
+function toB64(s) {
+  const bytes = new TextEncoder().encode(s);
+  let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function fromB64(b64) {
+  const bin = atob(b64.replace(/-/g, "+").replace(/_/g, "/"));
+  return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+}
+let runs = 0;
+function run() {
+  out.textContent = "";
+  runs += 1;
+  runner.src = "runner.html?run=" + runs + "#" + toB64(code.value);
+  setTimeout(() => runner.focus(), 300);
+}
+window.addEventListener("message", e => {
+  if (e.data && typeof e.data.plain === "string") { out.textContent += e.data.plain + "\n"; out.scrollTop = out.scrollHeight; }
+  if (e.data && e.data.plainError) { const s = document.createElement("span"); s.className = "err"; s.textContent = e.data.plainError + "\n"; out.appendChild(s); }
+});
+document.getElementById("run").onclick = run;
+document.getElementById("share").onclick = () => {
+  const url = location.origin + location.pathname + "#" + toB64(code.value);
+  navigator.clipboard.writeText(url).then(() => { document.getElementById("share").textContent = "Link copied"; setTimeout(() => document.getElementById("share").textContent = "Copy link", 1500); });
+};
+document.getElementById("examples").onchange = async (e) => {
+  const v = e.target.value; if (!v) return;
+  code.value = v === "hello" ? HELLO : await (await fetch("examples/" + v)).text();
+  run();
+};
+code.addEventListener("keydown", e => {
+  if (e.key === "Tab") { e.preventDefault(); const s = code.selectionStart; code.setRangeText("  ", s, code.selectionEnd, "end"); }
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); }
+});
+code.value = location.hash.length > 1 ? fromB64(location.hash.slice(1)) : HELLO;
+run();
+</script>
+</body>
+</html>

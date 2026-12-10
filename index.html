@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plain: code you can read like English</title>
+<meta name="description" content="Plain is a programming language that reads like English. Build apps, 2D and 3D games, web servers and more. Invented by Mohammad Shadab.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="index.html">Plain<span>.</span></a>
+  <nav>
+    <a href="play.html">Try it</a>
+    <a href="guide.html">Guide</a>
+    <a href="#download">Download</a>
+    <a href="https://github.com/Imshad18/plain">GitHub</a>
+  </nav>
+</header>
+
+<div class="wrap">
+  <div class="hero">
+    <div>
+      <h1>Code you can read like English.</h1>
+      <p class="lead">Plain is a programming language for building real things: apps with buttons and screens, 2D and 3D games, web servers with a database, and everyday programs. If something goes wrong, Plain tells you in plain words.</p>
+      <div class="btns">
+        <a class="btn main" href="play.html">Try it in your browser</a>
+        <a class="btn" href="#download">Download</a>
+        <a class="btn" href="guide.html">Read the guide</a>
+      </div>
+      <div class="by">Invented by Mohammad Shadab</div>
+    </div>
+<pre class="code" data-plain>
+make a list called fruits with "apple", "mango"
+add "banana" to fruits
+
+for each fruit in fruits
+  if fruit starts with "m" then
+    say "{fruit} is my favourite"
+  otherwise
+    say "I like {fruit}"
+  end
+end
+</pre>
+  </div>
+
+  <section>
+    <h2>Make anything</h2>
+    <p class="sub">One small program covers apps, games, the web and data. Nothing else to install.</p>
+    <div class="grid">
+      <div class="card">
+        <h3>Games</h3>
+        <p>Sprites, images, keys, collisions, sound and a game loop.</p>
+<pre class="code" data-plain>
+every frame
+  if left key is held then move player left by 300 per second
+  if rock touches player then shake screen
+end
+</pre>
+      </div>
+      <div class="card">
+        <h3>Apps</h3>
+        <p>Screens, buttons and inputs that update themselves.</p>
+<pre class="code" data-plain>
+screen "Counter"
+  title "Count: {count}"
+  button "+1" colored green when clicked add 1 to count
+end
+</pre>
+      </div>
+      <div class="card">
+        <h3>3D and physics</h3>
+        <p>Shapes, models, a camera that follows, gravity and bouncing.</p>
+<pre class="code" data-plain>
+make a cube called car sized 1.6 by 0.8 by 3 at 0, 0.5, 0
+make ball bouncy
+make camera follow car
+</pre>
+      </div>
+      <div class="card">
+        <h3>Web servers</h3>
+        <p>Answer requests and send JSON in a few lines.</p>
+<pre class="code" data-plain>
+when someone visits "/products"
+  reply with everything in db table "products"
+end
+start the server on port 8080
+</pre>
+      </div>
+      <div class="card">
+        <h3>Web data</h3>
+        <p>JSON from any web API turns into lists and things.</p>
+<pre class="code" data-plain>
+set repo to fetch "https://api.github.com/repos/Imshad18/plain"
+say repo's language
+</pre>
+      </div>
+      <div class="card">
+        <h3>Share it</h3>
+        <p>Turn your program into one file that runs anywhere, or a web page.</p>
+<pre class="code" data-plain>
+plain build game.plain --for windows
+plain build game.plain --for web
+</pre>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Made with Plain</h2>
+    <p class="sub">Every picture is a program from the examples folder.</p>
+    <div class="shots">
+      <figure><img src="images/space_dodge.png" alt="Space Dodge"><figcaption>Space Dodge, 50 lines</figcaption></figure>
+      <figure><img src="images/drive3d.png" alt="Drive 3D"><figcaption>Drive 3D</figcaption></figure>
+      <figure><img src="images/todo_app.png" alt="Todo app"><figcaption>A to-do app with two screens</figcaption></figure>
+      <figure><img src="images/asteroids.png" alt="Asteroids"><figcaption>Asteroids with images and sound</figcaption></figure>
+      <figure><img src="images/jumper.png" alt="Jumper"><figcaption>A platformer with gravity</figcaption></figure>
+      <figure><img src="images/todo_app_dark.png" alt="Dark mode"><figcaption>Dark mode in one line</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <div class="two">
+      <div>
+        <h2>Errors in plain words</h2>
+        <p class="sub">Plain shows the line, says what went wrong and suggests a fix.</p>
+      </div>
+<pre class="code">Problem on line 2 of game.plain
+     2 | add 1 to scroe
+  I don't know what 'scroe' is yet.
+  Did you mean 'score'?</pre>
+    </div>
+  </section>
+
+  <section id="download">
+    <h2>Download</h2>
+    <p class="sub">One program, about 10 MB. Put it somewhere on your PATH and run <code>plain run game.plain</code>.</p>
+    <div class="dl">
+      <a class="card" href="https://github.com/Imshad18/plain/releases/latest/download/plain-windows-x64.zip"><h3>Windows</h3><p>plain-windows-x64.zip</p></a>
+      <a class="card" href="https://github.com/Imshad18/plain/releases/latest/download/plain-macos.tar.gz"><h3>Mac</h3><p>plain-macos.tar.gz</p></a>
+      <a class="card" href="https://github.com/Imshad18/plain/releases/latest/download/plain-linux-x64.tar.gz"><h3>Linux</h3><p>plain-linux-x64.tar.gz</p></a>
+    </div>
+    <p class="sub" style="margin-top:18px">For VS Code, get <a href="https://github.com/Imshad18/plain/releases/latest/download/plain-vscode.vsix">plain-vscode.vsix</a> and choose Install from VSIX.</p>
+  </section>
+</div>
+
+<footer><div class="wrap">Plain was invented by Mohammad Shadab. Free and open source under the MIT license. <a href="https://github.com/Imshad18/plain">github.com/Imshad18/plain</a></div></footer>
+<script src="highlight.js"></script>
+</body>
+</html>

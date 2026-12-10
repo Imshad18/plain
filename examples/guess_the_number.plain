@@ -1,0 +1,25 @@
+# Guess the number
+
+set secret to random number from 1 to 100
+set tries to 0
+say "I'm thinking of a number from 1 to 100."
+
+repeat forever
+  ask "Your guess?" and store it in guess
+  if guess is nothing then stop
+
+  if guess is not a number then
+    say "Please type a number."
+    skip
+  end
+
+  add 1 to tries
+  if guess is less than secret then
+    say "Higher!"
+  otherwise if guess is greater than secret then
+    say "Lower!"
+  otherwise
+    say "You got it in {tries} tries!"
+    stop
+  end
+end

@@ -1,0 +1,50 @@
+# Drive 3D: a small 3D world
+# Up and down arrows drive. Left and right steer.
+
+use game
+use 3d
+
+make a window "Drive 3D" sized 900 by 600
+background is light sky
+
+make a plane called ground sized 80 by 80 colored dark green at 0, 0, 0
+make a cube called car sized 1.6 by 0.8 by 3 colored red at 0, 0.45, 0
+
+set crates to []
+repeat 30 times
+  make a cube sized 1.2 colored orange at random number from -30 to 30, random number from 3 to 12, random number from -30 to 30
+  set it's rotation to random number from 0 to 90
+  make it fall
+  add it to crates
+end
+
+set trees to []
+repeat 20 times
+  set x to random number from -38 to 38
+  set z to random number from -38 to 38
+  make a cylinder sized 0.4 by 2 colored brown at x, 1, z
+  add it to trees
+  make a sphere sized 2.2 colored green at x, 2.8, z
+  add it to trees
+end
+
+make a sphere called ball sized 1.5 colored sky at 3, 8, 8
+make ball fall
+make ball bouncy
+
+make camera follow car
+
+every frame
+  if up key is held then move car forward by 12 per second
+  if down key is held then move car forward by -6 per second
+  if left key is held then turn car left by 110 per second
+  if right key is held then turn car right by 110 per second
+
+  for each c in crates
+    if car touches c then set c's color to "yellow"
+  end
+
+  draw text "Arrow keys to drive" at 16, 14 size 26 white
+end
+
+start the game

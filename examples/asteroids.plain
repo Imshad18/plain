@@ -1,0 +1,98 @@
+# Asteroids
+# Left and right arrows turn. Up arrow thrusts. Space shoots.
+
+use game
+
+make a window "Asteroids" sized 900 by 650
+background is black
+
+load image "assets/ship.png" as ship_picture
+load image "assets/rock.png" as rock_picture
+load sound "assets/laser.wav" as laser
+load sound "assets/boom.wav" as boom
+
+make a sprite called ship from ship_picture at 426, 297
+remember bullets as an empty list
+remember rocks as an empty list
+remember score as 0
+remember lives as 3
+
+to spawn_rock
+  make a sprite from rock_picture at random number from 0 to 840, -60
+  set it's dx to random number from -90 to 90
+  set it's dy to random number from 40 to 140
+  set it's spin to random number from -120 to 120
+  add it to rocks
+end
+
+to wrap thing
+  if thing's x is greater than window width then set thing's x to 0 - thing's width
+  if thing's x is less than 0 - thing's width then set thing's x to window width
+  if thing's y is greater than window height then set thing's y to 0 - thing's height
+  if thing's y is less than 0 - thing's height then set thing's y to window height
+end
+
+to shoot
+  make a sprite as a circle sized 7 by 7 colored yellow at ship's center_x - 3, ship's center_y - 3
+  set it's rotation to ship's rotation
+  add it to bullets
+  play laser
+end
+
+repeat 4 times
+  spawn_rock
+end
+
+when space key is pressed
+  shoot
+end
+
+every 1.5 seconds
+  spawn_rock
+end
+
+every frame
+  if left key is held then turn ship left by 240 per second
+  if right key is held then turn ship right by 240 per second
+  if up key is held then move ship forward by 280 per second
+  wrap ship
+
+  for each bullet in bullets
+    move bullet forward by 650 per second
+    if bullet is off screen then remove bullet from bullets
+  end
+
+  for each rock in rocks
+    add rock's dx to rock's x per second
+    add rock's dy to rock's y per second
+    turn rock by rock's spin per second
+    wrap rock
+
+    if rock touches ship then
+      remove rock from rocks
+      subtract 1 from lives
+      shake screen
+      play boom
+      if lives is 0 then
+        show message "Game over!\nScore: {score}"
+        stop game
+      end
+      skip
+    end
+
+    for each bullet in bullets
+      if bullet touches rock then
+        remove bullet from bullets
+        remove rock from rocks
+        add 10 to score
+        play boom
+        stop
+      end
+    end
+  end
+
+  draw text "Score: {score}" at 20, 16 size 28 white
+  draw text "Lives: {lives}" at 20, 50 size 24 light red
+end
+
+start the game

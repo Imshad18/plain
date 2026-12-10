@@ -1,0 +1,41 @@
+# Jumper: a platformer with gravity
+# Arrow keys move. Space or up arrow jumps. Collect the stars.
+
+use game
+
+make a window "Jumper" sized 800 by 500
+background is sky
+
+make a sprite called hero as a box sized 32 by 40 colored red at 100, 300
+make hero fall
+
+make a sprite called ground as a box sized 800 by 40 colored dark green at 0, 460
+make ground solid
+
+set platforms to []
+for each spot in [[180, 380], [380, 300], [560, 220], [330, 150]]
+  make a sprite as a box sized 140 by 18 colored brown at spot[1], spot[2]
+  make it solid
+  set it's layer to 1
+  add it to platforms
+end
+
+make a sprite called star as a circle sized 26 by 26 colored gold at 615, 180
+remember score as 0
+
+every frame
+  set hero's vx to 0
+  if left key is held then set hero's vx to -260
+  if right key is held then set hero's vx to 260
+  if hero's on_ground and (space key is pressed or up key is pressed) then set hero's vy to -640
+  keep hero inside window
+
+  if hero touches star then
+    add 1 to score
+    move star to random number from 40 to 740, random number from 80 to 360
+  end
+
+  draw text "Stars: {score}" at 16, 14 size 30 white
+end
+
+start the game
