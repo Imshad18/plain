@@ -11,16 +11,30 @@ repository = "https://github.com/Imshad18/plain"
 name = "plain"
 path = "src/main.rs"
 
+[features]
+# The full desktop program. Browser and phone players are built with --no-default-features.
+default = ["desktop"]
+desktop = ["dep:eframe", "dep:ureq", "dep:tiny_http", "dep:rusqlite"]
+
 [dependencies]
 macroquad = { version = "0.4", features = ["audio"] }
-eframe = { version = "0.29", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
 image = { version = "0.24", default-features = false, features = ["png", "jpeg", "gif", "bmp"] }
 indexmap = "2"
-rand = "0.8"
-ureq = { version = "2.12", features = ["proxy-from-env", "native-certs"] }
-tiny_http = "0.12"
-rusqlite = { version = "0.32", features = ["bundled"] }
+rand = { version = "0.8", default-features = false, features = ["std", "std_rng"] }
 rustc-hash = "2"
+eframe = { version = "0.29", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"], optional = true }
+ureq = { version = "2.12", features = ["proxy-from-env", "native-certs"], optional = true }
+tiny_http = { version = "0.12", optional = true }
+rusqlite = { version = "0.32", features = ["bundled"], optional = true }
+
+[package.metadata.android]
+package_name = "dev.plain.player"
+label = "Plain"
+assets = "android_assets"
+fullscreen = false
+
+[package.metadata.android.activity_attributes]
+"android:screenOrientation" = "unspecified"
 
 [profile.release]
 opt-level = 3

@@ -3,9 +3,12 @@ use crate::ast::Stmt;
 use crate::interp::{Flow, Interp, R};
 use crate::value::*;
 use indexmap::IndexMap;
+#[cfg(feature = "desktop")]
 use std::collections::HashMap;
+#[cfg(feature = "desktop")]
 use std::io::Read;
 use std::rc::Rc;
+#[cfg(feature = "desktop")]
 use std::time::Duration;
 
 pub struct Route {
@@ -27,6 +30,7 @@ pub struct WebState {
     pub reply: Option<Reply>,
 }
 
+#[cfg(feature = "desktop")]
 fn agent_for(url: &str, secs: u64) -> ureq::Agent {
     let host = url.split("://").nth(1).unwrap_or("").split(['/', ':', '?']).next().unwrap_or("").to_lowercase();
     let no_proxy = std::env::var("NO_PROXY").or_else(|_| std::env::var("no_proxy")).unwrap_or_default();
@@ -35,6 +39,7 @@ fn agent_for(url: &str, secs: u64) -> ureq::Agent {
     ureq::AgentBuilder::new().timeout(Duration::from_secs(secs)).try_proxy_from_env(!local).build()
 }
 
+#[cfg(feature = "desktop")]
 pub fn agent(url: &str) -> ureq::Agent {
     agent_for(url, 60)
 }
@@ -50,6 +55,7 @@ fn parse_body(text: String, content_type: &str) -> Value {
 }
 
 /// fetch(url), fetch(url, {method: "POST", body: ..., headers: {...}})
+#[cfg(feature = "desktop")]
 pub fn fetch(it: &mut Interp, url: &str, method: &str, body: Option<&Value>, headers: Option<&Value>) -> R<Value> {
     if !url.starts_with("http://") && !url.starts_with("https://") {
         return it.fail(format!("\"{}\" isn't a web address. It should start with https://", url));
@@ -84,6 +90,7 @@ pub fn fetch(it: &mut Interp, url: &str, method: &str, body: Option<&Value>, hea
 }
 
 /// download(url, file)
+#[cfg(feature = "desktop")]
 pub fn download(it: &mut Interp, url: &str, file: &str) -> R<Value> {
     let agent = agent_for(url, 120);
     match agent.get(url).call() {
@@ -148,10 +155,14 @@ fn mime_for(p: &str) -> &'static str {
         "wav" => "audio/wav",
         "mp3" => "audio/mpeg",
         "woff2" => "font/woff2",
+        "wasm" => "application/wasm",
+        "md" => "text/markdown; charset=utf-8",
+        "webp" => "image/webp",
         _ => "application/octet-stream",
     }
 }
 
+#[cfg(feature = "desktop")]
 fn url_decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::new();
@@ -174,6 +185,7 @@ fn url_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).to_string()
 }
 
+#[cfg(feature = "desktop")]
 fn match_route(pattern: &str, path: &str) -> Option<HashMap<String, String>> {
     let pp: Vec<&str> = pattern.trim_matches('/').split('/').filter(|s| !s.is_empty()).collect();
     let xp: Vec<&str> = path.trim_matches('/').split('/').filter(|s| !s.is_empty()).collect();
@@ -199,6 +211,7 @@ fn match_route(pattern: &str, path: &str) -> Option<HashMap<String, String>> {
     Some(params)
 }
 
+#[cfg(feature = "desktop")]
 pub fn run_server(mut it: Interp, port: u16) -> i32 {
     let server = match tiny_http::Server::http(("0.0.0.0", port)) {
         Ok(s) => s,
@@ -339,4 +352,14 @@ pub fn run_server(mut it: Interp, port: u16) -> i32 {
         }
     }
     0
+}
+
+#[cfg(not(feature = "desktop"))]
+pub fn fetch(it: &mut Interp, _url: &str, _method: &str, _body: Option<&Value>, _headers: Option<&Value>) -> R<Value> {
+    it.fail("Web requests aren't available here yet. They work in the desktop version of Plain.")
+}
+
+#[cfg(not(feature = "desktop"))]
+pub fn download(it: &mut Interp, _url: &str, _file: &str) -> R<Value> {
+    it.fail("Downloads aren't available here yet. They work in the desktop version of Plain.")
 }

@@ -9,11 +9,10 @@ use rand::rngs::StdRng;
 use rand::seq::SliceRandom;
 use rand::{Rng, SeedableRng};
 use rustc_hash::FxHashMap;
+#[allow(unused_imports)]
 use std::collections::{HashMap, HashSet};
-use std::io::Write;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::time::Instant;
 
 pub struct PlainError {
     pub line: usize,
@@ -83,7 +82,6 @@ pub struct Interp {
     pub frames: Vec<Frame>,
     pub frame_pool: Vec<Frame>,
     pub line: usize,
-    pub start: Instant,
     pub rng: StdRng,
     pub game: GameState,
     pub app: AppState,
@@ -91,6 +89,7 @@ pub struct Interp {
     pub next_id: u64,
     pub in_ui_frame: bool,
     pub web: crate::web::WebState,
+    #[cfg(feature = "desktop")]
     pub dbs: HashMap<String, rusqlite::Connection>,
     pub imported: HashSet<PathBuf>,
 }
@@ -102,14 +101,14 @@ impl Interp {
             frames: Vec::new(),
             frame_pool: Vec::new(),
             line: 0,
-            start: Instant::now(),
-            rng: StdRng::from_entropy(),
+            rng: StdRng::seed_from_u64((crate::platform::unix_time() * 1e6) as u64 ^ 0x9E37_79B9_7F4A_7C15),
             game: GameState::default(),
             app: AppState::default(),
             base_dir,
             next_id: 1,
             in_ui_frame: false,
             web: Default::default(),
+            #[cfg(feature = "desktop")]
             dbs: HashMap::new(),
             imported: HashSet::new(),
         }
@@ -203,8 +202,7 @@ impl Interp {
                     parts.push(self.eval(e)?.to_string());
                 }
                 let out = parts.join(" ");
-                println!("{}", out);
-                let _ = std::io::stdout().flush();
+                crate::platform::print(&out);
                 Ok(())
             }
             S::If(branches, els) => {
@@ -469,14 +467,10 @@ impl Interp {
             S::Quit => Err(Flow::Quit),
             S::Ask(q, t) => {
                 let q = self.eval(q)?;
-                print!("{} ", q);
-                let _ = std::io::stdout().flush();
-                let mut line = String::new();
-                let n = std::io::stdin().read_line(&mut line).unwrap_or(0);
-                if n == 0 {
-                    return self.assign(t, Value::Nothing);
-                }
-                let line = line.trim_end_matches(['\n', '\r']).to_string();
+                let line = match crate::platform::ask(&q.to_string()) {
+                    Some(l) => l,
+                    None => return self.assign(t, Value::Nothing),
+                };
                 let v = match line.trim().parse::<f64>() {
                     Ok(n) if !line.trim().is_empty() => Value::Num(n),
                     _ => Value::text(line),
@@ -485,7 +479,7 @@ impl Interp {
             }
             S::ReadFile(f, t) => {
                 let f = self.eval(f)?.to_string();
-                match std::fs::read_to_string(self.path(&f)) {
+                match crate::platform::read_string(&self.path(&f)) {
                     Ok(s) => self.assign(t, Value::text(s)),
                     Err(e) => self.fail(format!("I couldn't read the file \"{}\": {}", f, e)),
                 }
@@ -498,31 +492,17 @@ impl Interp {
                     other => other.to_string(),
                 };
                 let p = self.path(&f);
-                let res = if *append {
-                    let needs_break = std::fs::read(&p).map(|b| !b.is_empty() && !b.ends_with(b"\n")).unwrap_or(false);
-                    std::fs::OpenOptions::new().create(true).append(true).open(&p).and_then(|mut file| {
-                        if needs_break {
-                            file.write_all(b"\n")?;
-                        }
-                        file.write_all(text.as_bytes())?;
-                        if !text.ends_with('\n') {
-                            file.write_all(b"\n")?;
-                        }
-                        Ok(())
-                    })
-                } else {
-                    std::fs::write(&p, text)
-                };
+                let res = crate::platform::write(&p, text.as_bytes(), *append);
                 res.or_else(|e| self.fail(format!("I couldn't write the file \"{}\": {}", f, e)))
             }
             S::DeleteFile(f) => {
                 let f = self.eval(f)?.to_string();
-                std::fs::remove_file(self.path(&f)).or_else(|e| self.fail(format!("I couldn't delete \"{}\": {}", f, e)))
+                crate::platform::remove(&self.path(&f)).or_else(|e| self.fail(format!("I couldn't delete \"{}\": {}", f, e)))
             }
             S::Wait(e, mult) => {
                 let n = self.eval_num(e, "wait")? * mult;
                 if n > 0.0 {
-                    std::thread::sleep(std::time::Duration::from_secs_f64(n));
+                    crate::platform::sleep(n);
                 }
                 Ok(())
             }
@@ -561,8 +541,8 @@ impl Interp {
             S::LoadImage(p, n) => {
                 let path = self.eval(p)?.to_string();
                 let full = self.path(&path);
-                let img = match image::open(&full) {
-                    Ok(i) => i.to_rgba8(),
+                let img = match crate::platform::load_image(&full) {
+                    Ok(i) => i,
                     Err(e) => return self.fail(format!("I couldn't load the image \"{}\": {}", path, e)),
                 };
                 let mut m = IndexMap::new();
@@ -577,7 +557,7 @@ impl Interp {
             S::LoadSound(p, n) => {
                 let path = self.eval(p)?.to_string();
                 let full = self.path(&path);
-                match std::fs::read(&full) {
+                match crate::platform::read(&full) {
                     Ok(bytes) => self.game.preload_sound(&full.to_string_lossy(), bytes),
                     Err(e) => return self.fail(format!("I couldn't load the sound \"{}\": {}", path, e)),
                 }
@@ -683,7 +663,7 @@ impl Interp {
                 let v = self.eval(e)?;
                 let p = if v.is_kind("sound") { v.get("path").to_string() } else { self.path(&v.to_string()).to_string_lossy().to_string() };
                 if !self.game.sounds.contains_key(&p) {
-                    if let Ok(bytes) = std::fs::read(&p) {
+                    if let Ok(bytes) = crate::platform::read(std::path::Path::new(&p)) {
                         self.game.preload_sound(&p, bytes);
                     }
                 }
@@ -928,8 +908,8 @@ impl Interp {
                 // a path given directly
                 let path = iv.to_string();
                 let full = self.path(&path);
-                let img = match image::open(&full) {
-                    Ok(i) => i.to_rgba8(),
+                let img = match crate::platform::load_image(&full) {
+                    Ok(i) => i,
                     Err(e) => return self.fail(format!("I couldn't load the image \"{}\": {}", path, e)),
                 };
                 let mut im = IndexMap::new();

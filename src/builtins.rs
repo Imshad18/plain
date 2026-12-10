@@ -360,7 +360,7 @@ pub fn call_builtin(i: &mut Interp, name: &str, args: Vec<Value>) -> R<Value> {
             Ok(v) => v,
             Err(e) => return i.fail(format!("That isn't valid JSON: {}", e)),
         },
-        "exists" => Value::Bool(i.path(&a.first().map(|v| v.to_string()).unwrap_or_default()).exists()),
+        "exists" => Value::Bool(crate::platform::exists(&i.path(&a.first().map(|v| v.to_string()).unwrap_or_default()))),
         "env" => std::env::var(a.first().map(|v| v.to_string()).unwrap_or_default()).map(Value::text).unwrap_or(Value::Nothing),
         "random" => {
             if a.len() >= 2 {
@@ -375,10 +375,10 @@ pub fn call_builtin(i: &mut Interp, name: &str, args: Vec<Value>) -> R<Value> {
                 Value::Num(i.rng.gen::<f64>())
             }
         }
-        "time" => Value::Num(i.start.elapsed().as_secs_f64()),
-        "now" => Value::Num(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0)),
+        "time" => Value::Num(crate::platform::now()),
+        "now" => Value::Num(crate::platform::unix_time()),
         "date" => {
-            let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+            let secs = crate::platform::unix_time() as i64;
             let (y, m, d) = civil_from_days(secs.div_euclid(86400));
             Value::text(format!("{:04}-{:02}-{:02}", y, m, d))
         }

@@ -349,8 +349,8 @@ impl Interp {
                 let v = self.eval(e)?;
                 let path = if v.is_kind("image") { v.get("path").to_string() } else { self.path(&v.to_string()).to_string_lossy().to_string() };
                 if !self.app.textures.contains_key(&path) {
-                    let img = match image::open(&path) {
-                        Ok(i) => i.to_rgba8(),
+                    let img = match crate::platform::load_image(std::path::Path::new(&path)) {
+                        Ok(i) => i,
                         Err(e) => return self.fail(format!("I couldn't load the image \"{}\": {}", path, e)),
                     };
                     let ci = egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
@@ -506,7 +506,7 @@ impl eframe::App for PlainApp {
             let n = ctx.cumulative_pass_nr();
             let after: Option<f64> = std::env::var("PLAIN_SCREENSHOT_AFTER").ok().and_then(|s| s.parse().ok());
             let due = match after {
-                Some(secs) => it.start.elapsed().as_secs_f64() >= secs && !it.app.shot_sent,
+                Some(secs) => crate::platform::now() >= secs && !it.app.shot_sent,
                 None => n == 6,
             };
             if due {

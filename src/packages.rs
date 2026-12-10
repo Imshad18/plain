@@ -4,6 +4,7 @@
 //   use "shapes"               shapes.plain next to your program
 //   use "someone/package"      a package from GitHub (installed on first use)
 use crate::interp::{Flow, Interp, R};
+#[cfg(feature = "desktop")]
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -22,6 +23,7 @@ fn package_file(dir: &Path) -> Option<PathBuf> {
     None
 }
 
+#[cfg(feature = "desktop")]
 fn get(url: &str) -> Result<Vec<u8>, String> {
     let agent = crate::web::agent(url);
     match agent.get(url).set("User-Agent", "Plain/0.2").call() {
@@ -38,6 +40,7 @@ fn get(url: &str) -> Result<Vec<u8>, String> {
 /// Download a package from GitHub into ./plain_packages/<owner>/<repo>.
 /// The package's main file is main.plain (or <repo>.plain). If it has a
 /// plain.json with a "files" list, those files are downloaded too.
+#[cfg(feature = "desktop")]
 pub fn install(base: &Path, spec: &str) -> Result<PathBuf, String> {
     let spec = spec.trim().trim_start_matches("github:").trim_start_matches("https://github.com/").trim_end_matches('/');
     let (owner, rest) = spec.split_once('/').ok_or_else(|| format!("\"{}\" isn't a package name. Use owner/name, like imshad18/colors", spec))?;
@@ -97,11 +100,16 @@ impl Interp {
             match package_file(&dir) {
                 Some(p) => p,
                 None => {
-                    eprintln!("Installing {} ...", name);
-                    match install(&self.base_dir, name) {
-                        Ok(p) => p,
-                        Err(e) => return self.fail(format!("I couldn't install the package \"{}\": {}", name, e)),
+                    #[cfg(feature = "desktop")]
+                    {
+                        eprintln!("Installing {} ...", name);
+                        match install(&self.base_dir, name) {
+                            Ok(p) => p,
+                            Err(e) => return self.fail(format!("I couldn't install the package \"{}\": {}", name, e)),
+                        }
                     }
+                    #[cfg(not(feature = "desktop"))]
+                    return self.fail(format!("The package \"{}\" isn't included. Build the program with it installed.", name));
                 }
             }
         } else if name.ends_with(".plain") {
@@ -109,18 +117,18 @@ impl Interp {
         } else {
             self.path(&format!("{}.plain", name))
         };
-        if !path.exists() {
+        if !crate::platform::exists(&path) {
             return self.fail(format!(
                 "I can't find \"{}\". Modules are: game, ui, web, database, 3d. To use your own file, write: use \"{}.plain\"",
                 name,
                 name.trim_end_matches(".plain")
             ));
         }
-        let canon = path.canonicalize().unwrap_or(path.clone());
+        let canon = std::fs::canonicalize(&path).unwrap_or(path.clone());
         if !self.imported.insert(canon.clone()) {
             return Ok(());
         }
-        let src = match std::fs::read_to_string(&canon) {
+        let src = match crate::platform::read_string(&canon) {
             Ok(s) => s,
             Err(e) => return self.fail(format!("I couldn't read \"{}\": {}", name, e)),
         };
@@ -174,7 +182,7 @@ pub fn imported_names(base: &Path, src: &str, depth: usize, out: &mut std::colle
         } else {
             base.join(format!("{}.plain", name))
         };
-        let Ok(text) = std::fs::read_to_string(&path) else { continue };
+        let Ok(text) = crate::platform::read_string(&path) else { continue };
         for fl in text.lines() {
             let mut w = fl.split_whitespace();
             if let (Some(first), Some(n)) = (w.next(), w.next()) {

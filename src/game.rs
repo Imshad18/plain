@@ -241,6 +241,7 @@ pub fn tick(it: &mut Interp, with_input: bool) -> R<()> {
     Ok(())
 }
 
+#[cfg(feature = "desktop")]
 pub fn run(it: Interp) {
     let (title, w, h) = it.game.window.clone().unwrap_or(("Plain".into(), 800.0, 600.0));
     let conf = Conf {
@@ -255,7 +256,7 @@ pub fn run(it: Interp) {
     macroquad::Window::from_config(conf, game_loop(it));
 }
 
-async fn game_loop(mut it: Interp) {
+pub async fn game_loop(mut it: Interp) {
     it.game.running = true;
     let mut error: Option<String> = None;
     let mut first = true;

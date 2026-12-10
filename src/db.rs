@@ -1,9 +1,14 @@
 // Plain database: tables of things, saved in a SQLite file.
+#[allow(unused_imports)]
 use crate::interp::{article, Interp, R};
+#[allow(unused_imports)]
 use crate::value::*;
+#[allow(unused_imports)]
 use indexmap::IndexMap;
+#[cfg(feature = "desktop")]
 use rusqlite::{params_from_iter, types::ValueRef, Connection};
 
+#[cfg(feature = "desktop")]
 fn table_name(it: &Interp, t: &str) -> R<String> {
     let clean: String = t.trim().chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).collect();
     if clean.is_empty() {
@@ -12,6 +17,7 @@ fn table_name(it: &Interp, t: &str) -> R<String> {
     Ok(format!("t_{}", clean.to_lowercase()))
 }
 
+#[cfg(feature = "desktop")]
 impl Interp {
     pub fn db_open(&mut self, path: &str) -> R<Value> {
         let full = if path == ":memory:" { path.to_string() } else { self.path(path).to_string_lossy().to_string() };
@@ -211,5 +217,33 @@ impl Interp {
             }
         }
         Ok(Value::list(out))
+    }
+}
+
+#[cfg(not(feature = "desktop"))]
+impl Interp {
+    fn no_db<X>(&self) -> R<X> {
+        self.fail("Databases work in the desktop version of Plain for now")
+    }
+    pub fn db_open(&mut self, _path: &str) -> R<Value> {
+        self.no_db()
+    }
+    pub fn db_save(&mut self, _item: &Value, _db: &Value, _table: &str) -> R<()> {
+        self.no_db()
+    }
+    pub fn db_all(&mut self, _db: &Value, _table: &str) -> R<Value> {
+        self.no_db()
+    }
+    pub fn db_find(&mut self, _db: &Value, _table: &str, _id: f64) -> R<Value> {
+        self.no_db()
+    }
+    pub fn db_delete(&mut self, _item: &Value, _db: &Value, _table: &str) -> R<()> {
+        self.no_db()
+    }
+    pub fn db_clear(&mut self, _db: &Value, _table: &str) -> R<()> {
+        self.no_db()
+    }
+    pub fn db_sql(&mut self, _db: &Value, _sql: &str, _params: Option<&Value>) -> R<Value> {
+        self.no_db()
     }
 }

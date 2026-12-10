@@ -44,7 +44,7 @@ fn runtime_for(target: Option<&str>) -> Result<Vec<u8>, String> {
         Some("windows") | Some("win") => "windows".into(),
         Some("mac") | Some("macos") | Some("osx") => "macos".into(),
         Some("linux") => "linux".into(),
-        Some(o) => return Err(format!("I can build for windows, mac or linux, not '{}'", o)),
+        Some(o) => return Err(format!("I can build for windows, mac, linux or web, not '{}'", o)),
     };
     if want == here {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -124,6 +124,9 @@ pub fn build(script: &str, args: &[String]) -> i32 {
     }
     let main_rel = script_path.canonicalize().ok().and_then(|p| p.strip_prefix(&root).ok().map(|r| r.to_string_lossy().replace('\\', "/"))).unwrap_or_else(|| script.to_string());
 
+    if matches!(target.as_deref(), Some("web") | Some("browser")) {
+        return build_web(&script_path, &main_rel, &files, out_name);
+    }
     let mut runtime = match runtime_for(target.as_deref()) {
         Ok(b) => b,
         Err(e) => {
@@ -132,24 +135,17 @@ pub fn build(script: &str, args: &[String]) -> i32 {
         }
     };
     let start = runtime.len() as u64;
-    let mut pack = Vec::new();
-    // first entry: the main program's path
-    pack.extend_from_slice(&(main_rel.len() as u32).to_le_bytes());
-    pack.extend_from_slice(main_rel.as_bytes());
-    pack.extend_from_slice(&(files.len() as u32).to_le_bytes());
+    let mut packed = Vec::new();
     for (rel, p) in &files {
-        let data = match std::fs::read(p) {
-            Ok(d) => d,
+        match std::fs::read(p) {
+            Ok(d) => packed.push((rel.clone(), d)),
             Err(e) => {
                 eprintln!("I couldn't read {}: {}", p.display(), e);
                 return 1;
             }
-        };
-        pack.extend_from_slice(&(rel.len() as u32).to_le_bytes());
-        pack.extend_from_slice(rel.as_bytes());
-        pack.extend_from_slice(&(data.len() as u64).to_le_bytes());
-        pack.extend_from_slice(&data);
+        }
     }
+    let pack = crate::platform::make_pack(&main_rel, &packed);
     runtime.extend_from_slice(&pack);
     runtime.extend_from_slice(&start.to_le_bytes());
     runtime.extend_from_slice(MAGIC);
@@ -238,4 +234,72 @@ pub fn embedded_program() -> Option<PathBuf> {
         std::fs::write(&ready, b"ok").ok()?;
     }
     Some(dir.join(main_rel))
+}
+
+const WEB_INDEX: &str = include_str!("../web/index.html");
+const WEB_GLUE: &str = include_str!("../web/plain-web.js");
+const WEB_BUNDLE: &str = include_str!("../web/mq_js_bundle.js");
+
+fn web_runtime() -> Result<Vec<u8>, String> {
+    // a plain.wasm next to this program wins (handy for testing), otherwise download it
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            for cand in ["plain.wasm", "plain-web.wasm"] {
+                if let Ok(b) = std::fs::read(dir.join(cand)) {
+                    return Ok(b);
+                }
+            }
+        }
+    }
+    let url = "https://github.com/Imshad18/plain/releases/latest/download/plain-web.wasm";
+    println!("Downloading the web runtime ...");
+    let resp = crate::web::agent(url).get(url).call().map_err(|e| format!("I couldn't download the web runtime: {}", e))?;
+    let mut b = Vec::new();
+    resp.into_reader().take(128 * 1024 * 1024).read_to_end(&mut b).map_err(|e| e.to_string())?;
+    Ok(b)
+}
+
+fn build_web(script: &Path, main_rel: &str, files: &[(String, PathBuf)], out_name: Option<String>) -> i32 {
+    let mut packed = Vec::new();
+    for (rel, p) in files {
+        match std::fs::read(p) {
+            Ok(d) => packed.push((rel.clone(), d)),
+            Err(e) => {
+                eprintln!("I couldn't read {}: {}", p.display(), e);
+                return 1;
+            }
+        }
+    }
+    let wasm = match web_runtime() {
+        Ok(w) => w,
+        Err(e) => {
+            eprintln!("{}", e);
+            return 1;
+        }
+    };
+    let stem = script.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "app".into());
+    let title = out_name.unwrap_or_else(|| stem.clone());
+    let dir = PathBuf::from("dist").join(format!("{}-web", stem));
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        eprintln!("I couldn't make {}: {}", dir.display(), e);
+        return 1;
+    }
+    let title_html = title.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    let writes: Vec<(&str, Vec<u8>)> = vec![
+        ("index.html", WEB_INDEX.replace("{{TITLE}}", &title_html).into_bytes()),
+        ("plain-web.js", WEB_GLUE.as_bytes().to_vec()),
+        ("mq_js_bundle.js", WEB_BUNDLE.as_bytes().to_vec()),
+        ("plain.wasm", wasm),
+        ("program.pack", crate::platform::make_pack(main_rel, &packed)),
+    ];
+    for (name, data) in writes {
+        if let Err(e) = std::fs::write(dir.join(name), data) {
+            eprintln!("I couldn't write {}: {}", name, e);
+            return 1;
+        }
+    }
+    println!("Built {} for the web.", dir.display());
+    println!("Try it here with: plain serve {}", dir.display());
+    println!("To share it, upload the whole folder to any website host (GitHub Pages, itch.io, Netlify).");
+    0
 }

@@ -80,7 +80,7 @@ impl Interp {
 }
 
 pub fn load_obj(it: &mut Interp, path: &Path) -> R<Value> {
-    let text = match std::fs::read_to_string(path) {
+    let text = match crate::platform::read_string(path) {
         Ok(t) => t,
         Err(e) => return it.fail(format!("I couldn't load the model \"{}\": {}", path.display(), e)),
     };
