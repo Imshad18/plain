@@ -1,0 +1,3 @@
+# The web player gets some functions from the page's JavaScript.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "link-arg=--allow-undefined"]
