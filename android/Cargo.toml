@@ -1,0 +1,33 @@
+# The Plain player for Android phones.
+# Build: cargo quad-apk build --release   (see .github/workflows/build.yml)
+[package]
+name = "plain-player"
+version = "0.2.0"
+edition = "2021"
+authors = ["Mohammad Shadab"]
+license = "MIT"
+
+[[bin]]
+name = "plain-player"
+path = "../src/main.rs"
+
+[dependencies]
+macroquad = { version = "0.4", features = ["audio"] }
+image = { version = "0.24", default-features = false, features = ["png", "jpeg", "gif", "bmp"] }
+indexmap = "2"
+rand = { version = "0.8", default-features = false, features = ["alloc", "std_rng"] }
+rustc-hash = "2"
+
+[features]
+desktop = []
+
+[package.metadata.android]
+package_name = "dev.plain.player"
+label = "Plain"
+assets = "../android_assets"
+fullscreen = false
+min_sdk_version = 21
+target_sdk_version = 33
+
+[profile.release]
+opt-level = 3
