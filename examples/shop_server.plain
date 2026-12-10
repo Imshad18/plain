@@ -1,0 +1,48 @@
+# A small shop API with a database
+use web
+use database
+
+open database "shop.db" as db
+
+if count of everything in db table "products" is 0 then
+  save {name: "Tea", price: 3} into db table "products"
+  save {name: "Coffee", price: 4.5} into db table "products"
+end
+
+when someone visits "/"
+  reply with "<h1>Plain Shop</h1>"
+end
+
+when someone visits "/products"
+  reply with everything in db table "products"
+end
+
+when someone visits "/products/{id}"
+  set p to find_by_id(db, "products", request's id)
+  if p is nothing then reply with error "No product {request's id}" status 404
+  reply with p
+end
+
+when someone sends to "/order"
+  set order to request's body
+  if order's quantity is less than 1 then
+    reply with error "Quantity must be at least 1"
+  end
+  save order into db table "orders"
+  reply with {ok: yes, id: order's id}
+end
+
+when someone visits "/orders"
+  reply with everything in db table "orders"
+end
+
+when someone deletes "/orders/{id}"
+  remove request's id from db table "orders"
+  reply with {deleted: request's id}
+end
+
+when someone visits "/search"
+  reply with filter(everything in db table "products", fn p => p's name contains request's query's q)
+end
+
+start the server on port 8080

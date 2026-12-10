@@ -8,6 +8,7 @@ use indexmap::IndexMap;
 use rand::rngs::StdRng;
 use rand::seq::SliceRandom;
 use rand::{Rng, SeedableRng};
+use rustc_hash::FxHashMap;
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::path::PathBuf;
@@ -32,9 +33,55 @@ pub enum Flow {
 
 pub type R<X> = Result<X, Flow>;
 
+/// Local names of one running command. Commands have few names, so a short
+/// list is faster to search than a hash table.
+#[derive(Default, Clone)]
+pub struct Frame(Vec<(Rc<str>, Value)>);
+
+impl Frame {
+    pub fn get(&self, k: &str) -> Option<&Value> {
+        self.0.iter().find(|(n, _)| &**n == k).map(|(_, v)| v)
+    }
+    pub fn get_mut(&mut self, k: &str) -> Option<&mut Value> {
+        self.0.iter_mut().find(|(n, _)| &**n == k).map(|(_, v)| v)
+    }
+    pub fn insert(&mut self, k: String, v: Value) {
+        match self.get_mut(&k) {
+            Some(slot) => *slot = v,
+            None => self.0.push((Rc::from(k.as_str()), v)),
+        }
+    }
+    pub fn push_new(&mut self, k: Rc<str>, v: Value) {
+        self.0.push((k, v));
+    }
+    pub fn clear(&mut self) {
+        self.0.clear();
+    }
+    pub fn keys(&self) -> impl Iterator<Item = &str> {
+        self.0.iter().map(|(k, _)| &**k)
+    }
+    pub fn iter(&self) -> impl Iterator<Item = (String, &Value)> {
+        self.0.iter().map(|(k, v)| (k.to_string(), v))
+    }
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl FromIterator<(String, Value)> for Frame {
+    fn from_iter<I: IntoIterator<Item = (String, Value)>>(it: I) -> Self {
+        let mut f = Frame::default();
+        for (k, v) in it {
+            f.insert(k, v);
+        }
+        f
+    }
+}
+
 pub struct Interp {
-    pub globals: HashMap<String, Value>,
-    pub frames: Vec<HashMap<String, Value>>,
+    pub globals: FxHashMap<String, Value>,
+    pub frames: Vec<Frame>,
+    pub frame_pool: Vec<Frame>,
     pub line: usize,
     pub start: Instant,
     pub rng: StdRng,
@@ -51,8 +98,9 @@ pub struct Interp {
 impl Interp {
     pub fn new(base_dir: PathBuf) -> Self {
         Interp {
-            globals: HashMap::new(),
+            globals: FxHashMap::default(),
             frames: Vec::new(),
+            frame_pool: Vec::new(),
             line: 0,
             start: Instant::now(),
             rng: StdRng::from_entropy(),
@@ -92,18 +140,27 @@ impl Interp {
 
     pub fn set_var(&mut self, n: &str, v: Value) {
         if let Some(f) = self.frames.last_mut() {
-            if f.contains_key(n) || !self.globals.contains_key(n) {
+            if let Some(slot) = f.get_mut(n) {
+                *slot = v;
+                return;
+            }
+            if !self.globals.contains_key(n) {
                 f.insert(n.to_string(), v);
                 return;
             }
         }
-        self.globals.insert(n.to_string(), v);
+        match self.globals.get_mut(n) {
+            Some(slot) => *slot = v,
+            None => {
+                self.globals.insert(n.to_string(), v);
+            }
+        }
     }
 
     fn unknown_var<X>(&self, n: &str) -> R<X> {
         let mut names: Vec<&str> = self.globals.keys().map(|s| s.as_str()).collect();
         if let Some(f) = self.frames.last() {
-            names.extend(f.keys().map(|s| s.as_str()));
+            names.extend(f.keys());
         }
         let hint = suggest(n, &names).map(|s| format!(" Did you mean '{}'?", s)).unwrap_or_default();
         self.fail(format!("I don't know what '{}' is yet. Set it first, like: set {} to 0.{}", n, n, hint))
@@ -585,12 +642,19 @@ impl Interp {
                 obj.set("y", Value::Num(obj.getf("y") + dy));
                 Ok(())
             }
-            S::MoveTo(t, x, y) => {
+            S::MoveTo(t, x, y, z) => {
                 let x = self.eval_num(x, "x")?;
                 let y = self.eval_num(y, "y")?;
+                let z = match z {
+                    Some(z) => Some(self.eval_num(z, "z")?),
+                    None => None,
+                };
                 let obj = self.sprite_of(t)?;
                 obj.set("x", Value::Num(x));
                 obj.set("y", Value::Num(y));
+                if let Some(z) = z {
+                    obj.set("z", Value::Num(z));
+                }
                 Ok(())
             }
             S::Turn(t, e, per, absolute) => {
@@ -1023,7 +1087,7 @@ impl Interp {
                 self.index(&obj, &idx)
             }
             Expr::Call(n, args) => {
-                if n == "__empty_like" {
+                if n.starts_with("__") && n == "__empty_like" {
                     let v = self.eval(&args[0])?;
                     return Ok(match v {
                         Value::List(_) => Value::list(vec![]),
@@ -1149,7 +1213,7 @@ impl Interp {
                 }
             }
             Expr::Lambda(f) => match self.frames.last() {
-                Some(fr) if !fr.is_empty() => Ok(Value::Closure(f.clone(), Rc::new(fr.clone()))),
+                Some(fr) if !fr.is_empty() => Ok(Value::Closure(f.clone(), Rc::new(fr.iter().map(|(k, v)| (k, v.clone())).collect()))),
                 _ => Ok(Value::Func(f.clone())),
             },
             Expr::DbAll(db, t) => {
@@ -1213,6 +1277,20 @@ impl Interp {
 
     pub fn binary(&mut self, op: Op, l: Value, r: Value) -> R<Value> {
         use Value::*;
+        // fast path for plain numbers
+        if let (Num(a), Num(b)) = (&l, &r) {
+            let (a, b) = (*a, *b);
+            match op {
+                Op::Add => return Ok(Num(a + b)),
+                Op::Sub => return Ok(Num(a - b)),
+                Op::Mul => return Ok(Num(a * b)),
+                Op::Lt => return Ok(Bool(a < b)),
+                Op::Gt => return Ok(Bool(a > b)),
+                Op::Le => return Ok(Bool(a <= b)),
+                Op::Ge => return Ok(Bool(a >= b)),
+                _ => {}
+            }
+        }
         Ok(match op {
             Op::Add => match (&l, &r) {
                 (Num(a), Num(b)) => Num(a + b),
@@ -1309,14 +1387,22 @@ impl Interp {
         if self.frames.len() > 2000 {
             return self.fail(format!("'{}' called itself too many times", f.name));
         }
-        let mut frame = HashMap::new();
+        let mut frame = self.frame_pool.pop().unwrap_or_default();
+        let n_args = args.len();
+        let mut args = args.into_iter();
         for (i, p) in f.params.iter().enumerate() {
-            frame.insert(p.clone(), args.get(i).cloned().unwrap_or(Value::Nothing));
+            let v = if i < n_args { args.next().unwrap_or(Value::Nothing) } else { Value::Nothing };
+            frame.push_new(p.clone(), v);
         }
         self.frames.push(frame);
         let saved = self.line;
         let r = self.exec_block(&f.body);
-        self.frames.pop();
+        if let Some(mut fr) = self.frames.pop() {
+            fr.clear();
+            if self.frame_pool.len() < 64 {
+                self.frame_pool.push(fr);
+            }
+        }
         let out = match r {
             Ok(()) => Ok(Value::Nothing),
             Err(Flow::Return(v)) => Ok(v),
@@ -1342,9 +1428,9 @@ impl Interp {
         match f {
             Value::Func(f) => self.call_func(f, args),
             Value::Closure(f, env) => {
-                let mut frame = (**env).clone();
+                let mut frame: Frame = env.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
                 for (i, p) in f.params.iter().enumerate() {
-                    frame.insert(p.clone(), args.get(i).cloned().unwrap_or(Value::Nothing));
+                    frame.insert(p.to_string(), args.get(i).cloned().unwrap_or(Value::Nothing));
                 }
                 self.frames.push(frame);
                 let r = self.exec_block(&f.body);

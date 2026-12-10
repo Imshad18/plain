@@ -1,0 +1,45 @@
+{
+  "name": "plain-language",
+  "displayName": "Plain",
+  "description": "Support for the Plain programming language: colors, problems as you type, completion, hover help and a run button.",
+  "version": "0.2.0",
+  "publisher": "imshad18",
+  "author": "Mohammad Shadab",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/Imshad18/plain" },
+  "engines": { "vscode": "^1.75.0" },
+  "categories": ["Programming Languages"],
+  "main": "./extension.js",
+  "activationEvents": ["onLanguage:plain"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "plain",
+        "aliases": ["Plain", "plain"],
+        "extensions": [".plain"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      { "language": "plain", "scopeName": "source.plain", "path": "./syntaxes/plain.tmLanguage.json" }
+    ],
+    "commands": [
+      { "command": "plain.run", "title": "Plain: Run this program", "icon": "$(play)" }
+    ],
+    "menus": {
+      "editor/title": [
+        { "command": "plain.run", "when": "editorLangId == plain", "group": "navigation" }
+      ]
+    },
+    "configuration": {
+      "title": "Plain",
+      "properties": {
+        "plain.path": {
+          "type": "string",
+          "default": "plain",
+          "description": "Where the plain program is. Leave it as 'plain' if it is on your PATH."
+        }
+      }
+    }
+  }
+}

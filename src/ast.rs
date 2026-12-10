@@ -72,7 +72,7 @@ pub enum Expr {
 #[derive(Debug)]
 pub struct FuncDef {
     pub name: String,
-    pub params: Vec<String>,
+    pub params: Vec<Rc<str>>,
     pub body: Vec<Stmt>,
 }
 
@@ -207,7 +207,7 @@ pub enum S {
     WhenKey(String, Vec<Stmt>),
     WhenMouse(Vec<Stmt>),
     Move(Expr, Dir, Expr, bool),
-    MoveTo(Expr, Expr, Expr),
+    MoveTo(Expr, Expr, Expr, Option<Expr>),
     Turn(Expr, Expr, bool, bool),
     KeepInside(Expr),
     Play(Expr, bool),

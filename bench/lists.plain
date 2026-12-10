@@ -1,0 +1,12 @@
+set items to []
+repeat 200000 times
+  add random number from 1 to 1000 to items
+end
+set big to filter(items, fn x => x > 500)
+sort items
+say count of big
+set words to {}
+for each i from 1 to 100000
+  set words["k{i mod 100}"] to i
+end
+say count of words

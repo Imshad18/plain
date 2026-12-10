@@ -1,6 +1,6 @@
 # The Plain Guide
 
-Plain is a programming language invented by Mohammad Shadab. Its code reads like English. This guide covers everything in version 0.1.
+Plain is a programming language invented by Mohammad Shadab. Its code reads like English. This guide covers everything in version 0.2.
 
 **Contents**
 
@@ -17,8 +17,16 @@ Plain is a programming language invented by Mohammad Shadab. Its code reads like
 11. [Built-in functions](#11-built-in-functions)
 12. [Apps](#12-apps)
 13. [Games](#13-games)
-14. [Colors](#14-colors)
-15. [Quick reference](#15-quick-reference)
+14. [Physics](#14-physics)
+15. [3D](#15-3d)
+16. [Web requests](#16-web-requests)
+17. [Web servers](#17-web-servers)
+18. [Database](#18-database)
+19. [Other files and packages](#19-other-files-and-packages)
+20. [Sharing your program](#20-sharing-your-program)
+21. [Editor support](#21-editor-support)
+22. [Colors](#22-colors)
+23. [Quick reference](#23-quick-reference)
 
 ---
 
@@ -566,7 +574,190 @@ stop program       # close the window
 
 Sounds can be `.wav` or `.ogg`.
 
-## 14. Colors
+## 14. Physics
+
+Plain moves things for you when you give them gravity or a speed.
+
+```
+make hero fall          # gravity pulls it down
+make ground solid       # things land on it and can't pass through
+make ball bouncy        # bounces when it lands
+make hero float         # no more gravity
+make hero still         # stop moving
+```
+
+Every sprite can have a speed in pixels per second: `vx` (sideways) and `vy` (up and down, where minus is up). Plain moves anything that has a speed, and stops it at solid things.
+
+```
+set hero's vx to 250                        # run right
+if hero's on_ground then set hero's vy to -600    # jump
+```
+
+`on_ground` is yes while the sprite stands on something solid. Change the pull with `set gravity to 2000`. See `examples/jumper.plain` for a full platformer.
+
+## 15. 3D
+
+Add `use 3d` and make 3D objects. Positions are `x, y, z`, where `y` is up.
+
+```
+use game
+use 3d
+
+make a window "My World" sized 900 by 600
+background is light sky
+
+make a plane called ground sized 50 by 50 colored dark green at 0, 0, 0
+make a cube called box sized 1 colored orange at 0, 3, 0
+make a cube called wall sized 6 by 2 by 0.5 colored gray at 0, 1, 8   # width by height by depth
+make a sphere called ball sized 1.5 colored sky at 2, 5, 2
+make a cylinder called post sized 0.4 by 2 colored brown at -3, 1, 0
+make a pyramid called roof sized 2 colored gold at 4, 1, 4
+
+load model "rocket.obj" as rocket_model
+make a model called rocket from rocket_model sized 3 at 0, 1.5, -4
+
+start the game
+```
+
+**Moving in 3D:**
+
+```
+move car forward by 10 per second     # the way it faces
+move car left by 2
+move car up by 1
+turn car left by 90 per second
+move car to 0, 0.5, 0
+set box's rotation to 45      # turning around the up axis
+set box's pitch to 20         # tipping forward
+set box's roll to 10          # tipping sideways
+```
+
+**The camera:**
+
+```
+put camera at 0, 8, -15 looking at 0, 0, 0
+point camera at 5, 0, 5
+make camera follow car                      # stays behind it
+make camera follow car from 0, 6, -12       # choose the distance
+```
+
+Like sprites, a 3D object is drawn while your program can reach it through a name, a list or a thing. Physics works in 3D too: `make box fall`, `make ball bouncy`. Planes are solid on their own. `touches` works between 3D objects. Models are `.obj` files, which most 3D tools can export.
+
+## 16. Web requests
+
+`fetch` gets data from a web address. JSON answers turn into lists and things you can use right away.
+
+```
+set repo to fetch "https://api.github.com/repos/Imshad18/plain"
+say "{repo's name} has {repo's stargazers_count} stars"
+
+set reply to post("https://example.com/api/orders", {item: "Tea", quantity: 2})
+set data to fetch("https://example.com/api", {method: "PUT", body: {done: yes}, headers: {Authorization: "Bearer abc"}})
+download("https://example.com/logo.png", "logo.png")
+say url_encode("hello world")
+```
+
+If the server answers with an error, `fetch` fails. Catch it with `try ... if it fails ... end`.
+
+## 17. Web servers
+
+Answer web requests with `when someone visits`, then start the server.
+
+```
+use web
+
+when someone visits "/"
+  reply with "<h1>Hello from Plain</h1>"
+end
+
+when someone visits "/hello/{name}"
+  reply with {message: "Hello, {request's name}!"}
+end
+
+when someone sends to "/orders"
+  set order to request's body
+  if order's quantity is less than 1 then reply with error "Quantity must be at least 1"
+  reply with {ok: yes}
+end
+
+serve files from "public"
+start the server on port 8080
+```
+
+- `when someone visits` answers GET requests. `sends to` answers POST, `updates` answers PUT, `deletes` answers DELETE, and `requests` answers any of them.
+- Parts of the path in `{ }` become part of `request`: `request's name`.
+- `request` also has `method`, `path`, `query` (the part after `?`), `body` (JSON is turned into things) and `headers`.
+- `reply with` sends text, HTML, or a thing or list as JSON. Add `as html`, `as text` or `status 201` if you want.
+- `reply with error "..."` sends `{"error": "..."}` with status 400. Add `status 404` to change it.
+- `reply with file "page.html"` sends a file.
+- `serve files from "public"` shares a whole folder, like a website.
+
+See `examples/shop_server.plain` for a full API with a database.
+
+## 18. Database
+
+Plain keeps tables of things in one file, so you don't have to set anything up.
+
+```
+use database
+open database "shop.db" as db
+
+save {name: "Tea", price: 3} into db table "products"
+set products to everything in db table "products"
+say count of everything in db table "products"
+
+set tea to find_by_id(db, "products", 1)
+set tea's price to 4
+save tea into db table "products"            # it has an id now, so this updates it
+
+remove tea from db table "products"
+remove everything from db table "products"
+
+set cheap to filter(everything in db table "products", fn p => p's price < 5)
+```
+
+Every saved thing gets an `id`. For full control you can run SQL: `sql(db, "SELECT * FROM t_products")`. Use `open database as db` (with no file name) for a database that only lives while the program runs.
+
+## 19. Other files and packages
+
+Split big programs into files and bring them in with `use`:
+
+```
+use "helpers.plain"         # a file next to your program
+use "levels/level1.plain"
+```
+
+Everything the file defines (commands and values) becomes available, and you can call its commands like built-in ones.
+
+**Packages** are Plain files shared on GitHub. A package is a GitHub repository with a `main.plain` file.
+
+```
+use "someone/colors"
+```
+
+Plain downloads it into a `plain_packages` folder the first time. You can also install one yourself with `plain install someone/colors`. If a package needs more files, list them in a `plain.json` file: `{"files": ["sprites/hero.png"]}`.
+
+## 20. Sharing your program
+
+`plain build` turns your program, and everything in its folder, into one program that runs without Plain installed:
+
+```
+plain build game.plain                  # for the computer you're on
+plain build game.plain --for windows    # game.exe
+plain build game.plain --for mac
+plain build game.plain --for linux
+plain build game.plain --name "Space Dodge"
+```
+
+The result goes in a `dist` folder. Building for another kind of computer downloads that computer's Plain runtime from the latest Plain release.
+
+## 21. Editor support
+
+- `plain check game.plain` finds problems without running the program.
+- `plain lsp` is a language server. Any editor that speaks the Language Server Protocol (VS Code, Neovim, Helix, Zed, Sublime) can use it for problems, completion and hover help.
+- The VS Code extension in `editors/vscode` adds colors, problems as you type, completion, hover help and a run button. Each release includes it as `plain-vscode.vsix`. In VS Code, choose **Extensions → … → Install from VSIX**.
+
+## 22. Colors
 
 Color names: `white`, `black`, `red`, `green`, `blue`, `yellow`, `orange`, `purple`, `pink`, `gray`, `brown`, `cyan`, `magenta`, `teal`, `gold`, `silver`, `navy`, `lime`, `maroon`, `violet`, `sky`, `transparent`.
 
@@ -574,7 +765,7 @@ Add `light` or `dark` in front of any of them: `light blue`, `dark green`.
 
 You can also use hex codes like `"#ff8800"`, or a list of red, green and blue from 0 to 255 like `[255, 136, 0]`.
 
-## 15. Quick reference
+## 23. Quick reference
 
 | Do this | Write this |
 |---|---|
@@ -591,3 +782,10 @@ You can also use hex codes like `"#ff8800"`, or a list of red, green and blue fr
 | Files | `write x to file "f.txt"`, `read file "f.txt" into x` |
 | App | `use ui`, `screen "Home" ... end`, `start the app` |
 | Game | `use game`, `every frame ... end`, `start the game` |
+| Physics | `make hero fall`, `make ground solid`, `set hero's vx to 200` |
+| 3D | `use 3d`, `make a cube called box at 0, 1, 0`, `make camera follow box` |
+| Web data | `set data to fetch "https://..."` |
+| Web server | `when someone visits "/" ... reply with ... end`, `start the server` |
+| Database | `open database "app.db" as db`, `save x into db table "t"` |
+| Other files | `use "helpers.plain"`, `use "owner/package"` |
+| Share | `plain build game.plain` |

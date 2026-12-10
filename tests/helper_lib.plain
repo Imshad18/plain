@@ -1,0 +1,9 @@
+# used by features.plain
+set helper_ready to yes
+to triple n
+  give back n * 3
+end
+to greet_twice who
+  say "Hi {who}"
+  say "Hi again {who}"
+end

@@ -4,7 +4,7 @@
 
 Invented by **Mohammad Shadab**.
 
-Plain is a scripting language for building real things: desktop apps with buttons and screens, 2D games with sprites and sound, and everyday programs that work with files and data. Code reads like plain English, and when something goes wrong, Plain tells you what happened in plain English too.
+Plain is a scripting language for building real things: desktop apps with buttons and screens, 2D and 3D games, web servers with a database, and everyday programs that work with files and web data. Code reads like plain English, and when something goes wrong, Plain tells you what happened in plain English too.
 
 ```
 make a list called fruits with "apple", "mango", "banana"
@@ -19,6 +19,7 @@ end
 |---|---|
 | ![Space Dodge](docs/images/space_dodge.png) | ![Todo app](docs/images/todo_app.png) |
 | ![Asteroids](docs/images/asteroids.png) | ![Todo app, dark mode](docs/images/todo_app_dark.png) |
+| ![Drive 3D](docs/images/drive3d.png) | ![Jumper](docs/images/jumper.png) |
 
 Each screenshot comes from one of the programs in [`examples/`](examples).
 
@@ -29,6 +30,10 @@ Each screenshot comes from one of the programs in [`examples/`](examples).
 - **Reads like English.** `add 1 to score`, `if rock touches player then ...`, `remember tasks as an empty list`.
 - **Apps with real UI.** Screens, tabs, buttons, text fields, checkboxes, toggles, sliders, cards and dark mode. Change a value and the screen updates by itself.
 - **Games built in.** Windows, sprites, images, keyboard and mouse, collisions, sound, screen shake and a game loop, with no setup.
+- **Physics and 3D.** `make hero fall`, `make ground solid`, `make a cube ... at 0, 1, 0`, `make camera follow car`.
+- **Web and data.** `fetch` any web API, build a server with `when someone visits "/products"`, and keep data with a built-in database.
+- **Share what you make.** `plain build game.plain` makes one program that runs on computers without Plain. Packages come straight from GitHub with `use "owner/package"`.
+- **Editor support.** A VS Code extension and a language server for any editor.
 - **Friendly errors.** Plain shows the line, explains what went wrong and suggests a fix.
 
   ```
@@ -120,6 +125,28 @@ end
 start the app
 ```
 
+## A web server with a database in 20 lines
+
+```
+use web
+use database
+
+open database "shop.db" as db
+
+when someone visits "/products"
+  reply with everything in db table "products"
+end
+
+when someone sends to "/products"
+  set product to request's body
+  if product's name is nothing then reply with error "A product needs a name"
+  save product into db table "products"
+  reply with product status 201
+end
+
+start the server on port 8080
+```
+
 ---
 
 ## Install
@@ -145,18 +172,23 @@ sudo apt install libasound2-dev
 ## Use
 
 ```
-plain run game.plain     run a program
-plain game.plain         same thing
-plain                    open the interactive prompt
-plain new hello          create a starter program
-plain help               show help
+plain run game.plain          run a program
+plain game.plain              same thing
+plain                         open the interactive prompt
+plain new hello               create a starter program
+plain build game.plain        make a program that runs without Plain
+                              (add --for windows, mac or linux)
+plain install owner/package   get a package from GitHub
+plain check game.plain        find problems without running
+plain lsp                     language server for code editors
+plain help                    show help
 ```
 
 ---
 
 ## Learn
 
-- **[The Plain Guide](docs/GUIDE.md)** covers the whole language: values, lists, things, commands, loops, errors, files, apps and games.
+- **[The Plain Guide](docs/GUIDE.md)** covers the whole language: values, lists, things, commands, loops, errors, files, apps, games, physics, 3D, web, databases, packages and sharing.
 - **[Examples](examples)**:
   - `tour.plain`: a quick tour of the language
   - `guess_the_number.plain`: a terminal game
@@ -164,21 +196,24 @@ plain help               show help
   - `asteroids.plain`: a game with images, rotation, shooting and sound
   - `todo_app.plain`: a two-screen app with dark mode
   - `notes_app.plain`: a notes app that saves to a file
+  - `jumper.plain`: a platformer with gravity
+  - `drive3d.plain`: a small 3D world to drive around
+  - `shop_server.plain`: a web API with a database
+  - `github_stats.plain`: live data from the GitHub API
 
 ---
 
 ## Roadmap
 
-Plain is at version 0.1. Next up:
+Plain 0.2 has the core language, apps, 2D and 3D games, physics, web requests, web servers, a database, packages, standalone builds and editor support.
 
-- [ ] Web requests and JSON APIs (`fetch`)
-- [ ] Web servers (`when someone visits "/products"`)
-- [ ] A built-in database
-- [ ] Packages (`use "someone/package"`)
-- [ ] 3D scenes and physics
-- [ ] Exporting apps and games as standalone programs, then phone builds
-- [ ] Editor support: syntax highlighting and a language server
-- [ ] A faster bytecode engine
+Next:
+
+- [ ] Phone builds (Android first, then iOS)
+- [ ] Running in the browser
+- [ ] A bytecode engine for more speed. Version 0.2 already runs loops about twice as fast as 0.1.
+- [ ] Textures and lighting options for 3D
+- [ ] A package directory website
 
 ## License
 

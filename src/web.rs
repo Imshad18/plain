@@ -280,7 +280,7 @@ pub fn run_server(mut it: Interp, port: u16) -> i32 {
                 }
                 let body = it.web.routes[i].body.clone();
                 it.web.reply = None;
-                let mut frame = HashMap::new();
+                let mut frame = crate::interp::Frame::default();
                 frame.insert("request".to_string(), Value::map(m));
                 it.frames.push(frame);
                 let r = it.exec_block(&body);

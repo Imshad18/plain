@@ -449,7 +449,7 @@ impl Parser {
                 self.eat_word("using");
                 let mut params = Vec::new();
                 while !self.at_line_end() && !self.is_sym(":") {
-                    params.push(self.name()?);
+                    params.push(Rc::from(self.name()?.as_str()));
                     if !self.eat_word("and") {
                         self.eat_sym(",");
                     }
@@ -744,7 +744,8 @@ impl Parser {
                 let t = self.target()?;
                 if self.eat_word("to") {
                     let (x, y) = self.pair()?;
-                    return Ok(S::MoveTo(t, x, y));
+                    let z = if self.eat_sym(",") { Some(self.additive()?) } else { None };
+                    return Ok(S::MoveTo(t, x, y, z));
                 }
                 let dir = match self.eat_any(&["left", "right", "up", "down", "forward", "forwards", "ahead"]) {
                     Some(d) => match d.as_str() {
@@ -2042,7 +2043,7 @@ impl Parser {
                     if RESERVED.contains(&p) {
                         break;
                     }
-                    params.push(p.to_string());
+                    params.push(Rc::from(p));
                     self.advance();
                     self.eat_sym(",");
                 }

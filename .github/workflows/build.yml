@@ -45,16 +45,33 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
       - uses: actions/download-artifact@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Package the VS Code extension
+        run: |
+          cd src/editors/vscode
+          npx --yes @vscode/vsce package -o ../../../plain-vscode.vsix
       - name: Package
         run: |
           chmod +x plain-linux/plain plain-macos/plain
           tar -czf plain-linux-x64.tar.gz -C plain-linux plain
           tar -czf plain-macos.tar.gz -C plain-macos plain
           (cd plain-windows && zip ../plain-windows-x64.zip plain.exe)
+          cp plain-linux/plain plain-linux-x64
+          cp plain-macos/plain plain-macos-runtime
+          cp plain-windows/plain.exe plain-windows-x64.exe
       - uses: softprops/action-gh-release@v2
         with:
           files: |
             plain-linux-x64.tar.gz
             plain-macos.tar.gz
             plain-windows-x64.zip
+            plain-linux-x64
+            plain-macos-runtime
+            plain-windows-x64.exe
+            plain-vscode.vsix

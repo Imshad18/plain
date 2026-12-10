@@ -1,0 +1,16 @@
+{
+  "comments": { "lineComment": "#" },
+  "brackets": [["[", "]"], ["(", ")"], ["{", "}"]],
+  "autoClosingPairs": [
+    { "open": "[", "close": "]" },
+    { "open": "(", "close": ")" },
+    { "open": "{", "close": "}" },
+    { "open": "\"", "close": "\"", "notIn": ["string"] }
+  ],
+  "surroundingPairs": [["[", "]"], ["(", ")"], ["\"", "\""]],
+  "indentationRules": {
+    "increaseIndentPattern": "^\\s*(if\\b.*\\bthen\\s*$|if\\b(?!.*\\bthen\\b.+).*$|otherwise\\b.*$|else\\b.*$|repeat\\b.*$|for\\b.*$|while\\b.*$|until\\b.*$|forever\\s*$|to\\b.*$|try\\s*$|every\\b.*$|when\\b(?!.*\\bclicked\\b.+).*$|screen\\b.*$|row\\b.*$|column\\b.*$|card\\b.*$|scroll\\b.*$|button\\b.*\\bwhen clicked\\s*$)",
+    "decreaseIndentPattern": "^\\s*(end\\b.*|otherwise\\b.*|else\\b.*|if it fails\\b.*)$"
+  },
+  "wordPattern": "[A-Za-z_][A-Za-z0-9_]*"
+}

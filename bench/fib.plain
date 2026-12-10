@@ -1,0 +1,5 @@
+to fib n
+  if n is less than 2 then give back n
+  give back fib(n - 1) + fib(n - 2)
+end
+say fib(30)

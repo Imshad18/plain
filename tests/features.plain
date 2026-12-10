@@ -1,0 +1,32 @@
+# Tests for imports, closures, the database and the checker-friendly parts of web
+use "helper_lib.plain"
+say helper_ready
+say triple(5)
+greet_twice "Sam"
+
+# closures see local values
+to make_filter limit
+  give back filter([1, 5, 10, 20], fn x => x > limit)
+end
+say make_filter(4)
+
+# database in memory
+open database as db
+save {name: "Tea", price: 3} into db table "products"
+save {name: "Cake", price: 5} into db table "products"
+set all_products to everything in db table "products"
+say count of all_products
+say all_products[2]'s name
+set cake to find_by_id(db, "products", 2)
+set cake's price to 6
+save cake into db table "products"
+say find_by_id(db, "products", 2)
+remove cake from db table "products"
+say everything in db table "products"
+say sql(db, "SELECT 1 + 1 AS answer")
+remove everything from db table "products"
+say count of everything in db table "products"
+
+# words like 3d
+use 3d
+say "3d ok"

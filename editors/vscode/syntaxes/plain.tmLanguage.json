@@ -1,0 +1,54 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Plain",
+  "scopeName": "source.plain",
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#string" },
+    { "include": "#number" },
+    { "include": "#constant" },
+    { "include": "#function-def" },
+    { "include": "#control" },
+    { "include": "#command" },
+    { "include": "#operator" },
+    { "include": "#possessive" }
+  ],
+  "repository": {
+    "comment": { "match": "#.*$", "name": "comment.line.number-sign.plain" },
+    "string": {
+      "begin": "\"",
+      "end": "\"",
+      "name": "string.quoted.double.plain",
+      "patterns": [
+        { "match": "\\\\.", "name": "constant.character.escape.plain" },
+        {
+          "begin": "\\{",
+          "end": "\\}",
+          "name": "meta.interpolation.plain",
+          "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.plain" } },
+          "endCaptures": { "0": { "name": "punctuation.section.interpolation.end.plain" } },
+          "patterns": [{ "include": "$self" }]
+        }
+      ]
+    },
+    "number": { "match": "\\b\\d[\\d_]*(\\.\\d+)?\\b(?![a-zA-Z])", "name": "constant.numeric.plain" },
+    "constant": { "match": "(?i)\\b(yes|no|true|false|nothing|on|off)\\b", "name": "constant.language.plain" },
+    "function-def": {
+      "match": "(?i)^\\s*(to)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+      "captures": { "1": { "name": "keyword.control.plain" }, "2": { "name": "entity.name.function.plain" } }
+    },
+    "control": {
+      "match": "(?i)\\b(if|then|otherwise|else|end|repeat|times|while|until|forever|for|each|in|from|stop|skip|give back|return|try|if it fails|fail|every|frame|when|start|use|quit)\\b",
+      "name": "keyword.control.plain"
+    },
+    "command": {
+      "match": "(?i)^\\s*(set|let|remember|say|print|show|add|subtract|multiply|divide|increase|decrease|remove|delete|clear|insert|sort|reverse|shuffle|make|ask|read|write|save|append|wait|load|move|turn|keep|play|shake|hide|draw|background|screen|theme|go|title|heading|subtitle|text|button|checkbox|toggle|slider|dropdown|row|column|card|scroll|spacer|divider|image|progress|link|reply|respond|serve|open|put|point|resume|pause)\\b",
+      "captures": { "1": { "name": "keyword.other.command.plain" } }
+    },
+    "operator": {
+      "match": "(?i)\\b(and|or|not|is|are|greater|less|than|at least|at most|equal|plus|minus|times|divided by|mod|contains|starts with|ends with|between|touches|of|to|by|as|with|called|sized|colored|bound)\\b|[+\\-*/%<>=]",
+      "name": "keyword.operator.plain"
+    },
+    "possessive": { "match": "'s\\b", "name": "keyword.operator.possessive.plain" }
+  }
+}

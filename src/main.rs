@@ -13,6 +13,8 @@ mod web;
 mod db;
 mod scene3d;
 mod packages;
+mod bundle;
+mod lsp;
 
 use interp::{Flow, Interp};
 use std::io::{BufRead, Write};
@@ -167,6 +169,11 @@ Usage:
   plain run <file.plain>   run a program
   plain <file.plain>       same as run
   plain new <name>         create a starter program
+  plain build <file>       make a program people can run without Plain
+                           (add --for windows, mac or linux)
+  plain install <owner/repo>  get a package from GitHub
+  plain check <file>       find problems without running
+  plain lsp                language server for code editors
   plain version            show the version
 
 A tiny program:
@@ -216,8 +223,27 @@ fn main() {
             eprintln!("Plain stopped unexpectedly: {}", msg);
         }
     }));
+    // a program made with 'plain build' runs its own packed program
+    if let Some(main_file) = bundle::embedded_program() {
+        std::process::exit(run_file(&main_file.to_string_lossy()));
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     let code = match args.first().map(|s| s.as_str()) {
+        Some("check") => match args.get(1) {
+            Some(f) => lsp::check_cmd(f, args.iter().any(|a| a == "--json")),
+            None => {
+                eprintln!("Which file? Try: plain check game.plain");
+                1
+            }
+        },
+        Some("lsp") => lsp::run_lsp(),
+        Some("build") | Some("export") => match args.get(1) {
+            Some(f) => bundle::build(f, &args[2..]),
+            None => {
+                eprintln!("Which program? Try: plain build game.plain");
+                1
+            }
+        },
         None => {
             repl();
             0
