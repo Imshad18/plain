@@ -1,0 +1,48 @@
+name: Website
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Build the web player
+        run: cargo build --release --target wasm32-unknown-unknown --no-default-features
+      - name: Put the site together
+        run: |
+          cp target/wasm32-unknown-unknown/release/plain.wasm site/plain.wasm
+          cp web/mq_js_bundle.js web/plain-web.js site/
+          mkdir -p site/images site/examples
+          cp docs/images/*.png site/images/
+          cp docs/GUIDE.md site/guide.md
+          cp examples/*.plain site/examples/
+          python3 tools/pack.py examples/asteroids.plain site/program.pack
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

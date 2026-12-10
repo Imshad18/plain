@@ -20,7 +20,7 @@ desktop = ["dep:eframe", "dep:ureq", "dep:tiny_http", "dep:rusqlite"]
 macroquad = { version = "0.4", features = ["audio"] }
 image = { version = "0.24", default-features = false, features = ["png", "jpeg", "gif", "bmp"] }
 indexmap = "2"
-rand = { version = "0.8", default-features = false, features = ["std", "std_rng"] }
+rand = { version = "0.8", default-features = false, features = ["alloc", "std_rng"] }
 rustc-hash = "2"
 eframe = { version = "0.29", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"], optional = true }
 ureq = { version = "2.12", features = ["proxy-from-env", "native-certs"], optional = true }
